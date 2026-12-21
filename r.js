@@ -9,7 +9,10 @@
    ou window.R100X_PROPRIOS = ["meusite.com"] antes do script.
    Lugar do funil (r5): <a href="https://pay..." data-lugar="popup"> manda src=popup|<utm_content>
    (e o mesmo no sck). Página de voltar: window.R100X_LUGAR = "voltar" antes do script vale
-   para todos os links de checkout dela que não tiverem data-lugar. */
+   para todos os links de checkout dela que não tiverem data-lugar.
+   Visita de teste (r7): abra a página com ?teste=1 (junto das UTMs do anúncio). O r.js avisa o
+   painel (tela Teste) na visita e no clique do checkout, com campanha, anúncio e src.
+   Endereço da função: data-medir="https://<projeto>.supabase.co/functions/v1/medir" ou window.R100X_MEDIR. */
 (function () {
   var CHAVES = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid", "mlid", "src", "sck"];
   var CHECKOUT = /cakto|kiwify|hotmart|eduzz|monetizze|perfectpay|kirvano|ticto|braip|greenn|lastlink|attractpay|pay\.|checkout|wa\.me|whatsapp/i;
@@ -64,6 +67,8 @@
         // data-lugar vale sempre; o R100X_LUGAR da página só nos links sem src próprio
         if (!meu && lugar) comLugar(d, lugar);
         else if (!meu && LUGAR_PAGINA && !srcProprio) comLugar(d, LUGAR_PAGINA);
+        // r7: visita de teste: src/sck com "teste|" na frente, para a venda entrar como teste
+        if (!meu && salvo.teste) ["src", "sck"].forEach(function (k) { var x = d.searchParams.get(k); if (x && !/^teste\|/.test(x)) d.searchParams.set(k, corta("teste|" + x, 120)); });
       }
       return d.toString();
     } catch (e) { return href; }
@@ -84,6 +89,21 @@
   if (document.readyState !== "loading") tudo(); else document.addEventListener("DOMContentLoaded", tudo);
   var espera; new MutationObserver(function () { clearTimeout(espera); espera = setTimeout(tudo, 200); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["href", "action"] });
   document.addEventListener("submit", function (e) { if (e.target && e.target.action) marcarForm(e.target); }, true);
+  // r7: visita de teste (?teste=1): avisa o painel na visita e no clique do checkout. Fora do teste, não manda nada
+  var MEDIR = window.R100X_MEDIR || (eu && eu.getAttribute("data-medir")) || "https://ijgiuailawfjhundgosr.supabase.co/functions/v1/medir";
+  if (u.searchParams.get("teste") === "1") { salvo.teste = 1; salvo.sid = salvo.sid || Math.random().toString(36).slice(2, 10); }
+  else if (novaOrigem) { delete salvo.teste; delete salvo.sid; }
+  try { localStorage.setItem(GUARDA, JSON.stringify(salvo)); } catch (e) {}
+  var ultimoAviso = "";
+  function avisoTeste(tipo, destino) {
+    if (!salvo.teste) return;
+    var chave = tipo + "|" + String(destino || "").split("?")[0]; // r7: um aviso por checkout, mesmo com clique duplo ou r100x.link + clique
+    if (tipo === "checkout" && chave === ultimoAviso) return; ultimoAviso = chave;
+    var c = JSON.stringify({ teste: true, tipo: tipo, pagina: location.href, destino: destino || "", sid: salvo.sid, utm_source: salvo.utm_source, utm_campaign: salvo.utm_campaign, utm_medium: salvo.utm_medium, utm_content: salvo.utm_content, src: salvo.src });
+    try { if (!(navigator.sendBeacon && navigator.sendBeacon(MEDIR + "/t", c))) fetch(MEDIR + "/t", { method: "POST", body: c, keepalive: true }); } catch (e) {}
+  }
+  avisoTeste("visita");
+  document.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest("a[href]"); if (a && CHECKOUT.test(a.href) && !proprio(new URL(a.href, location.href).host)) avisoTeste("checkout", a.href); }, true);
   // botão que vai para o checkout por código: location.href = r100x.link("https://pay.cakto.com.br/...", "popup")
-  window.r100x = { dados: salvo, link: link };
+  window.r100x = { dados: salvo, link: function (h, l) { var d = link(h, l); avisoTeste("checkout", d); return d; } };
 })();

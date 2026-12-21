@@ -138,6 +138,11 @@ tr.clica{cursor:pointer}tr.clica:hover td{background:rgba(0,90,227,.05)}
 .menuEng{top:38px;left:0;width:220px;padding:6px}
 .menuEng button{display:block;width:100%;text-align:left;background:none;border:0;padding:9px 12px;border-radius:4px;cursor:pointer;color:var(--forte)}.menuEng button:hover{background:var(--th)}
 .oculta-filtros #cardFiltros .filtros,.oculta-filtros #cardFiltros .mais{display:none}
+/* r7: copiar parâmetros, gerador de link */
+.cod{display:flex;gap:8px;align-items:stretch;margin:8px 0 18px}.cod code{flex:1;min-width:0;background:var(--campo);border:1px solid var(--borda);border-radius:5px;padding:9px 12px;font-size:12.5px;word-break:break-all;color:var(--valor)}
+.cod .btn{min-width:0;text-align:center;padding:9px 14px;flex:none}
+.canais{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.canais button{border:1px solid var(--borda);background:none;border-radius:5px;padding:7px 12px;cursor:pointer;color:var(--forte)}.canais button.on{border-color:var(--azul);color:var(--azul)}
+.ger{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:6px}.ger label{font-size:12px;color:var(--fraco);display:block;margin-bottom:4px}
 @media(max-width:900px){
  .menu{width:260px;transform:translateX(-100%);transition:transform .25s;z-index:70}
  .menu:hover{width:260px}
@@ -158,6 +163,7 @@ tr.clica{cursor:pointer}tr.clica:hover td{background:rgba(0,90,227,.05)}
  .abas button{font-size:13px;gap:5px;height:46px}.abas button .fi{width:16px;height:16px}
  .tab.vira{display:none}.cards-cel{display:block}
  .ajustes{grid-template-columns:1fr}
+ .ger{grid-template-columns:repeat(2,minmax(0,1fr))}
  .colunas{grid-template-columns:repeat(2,minmax(0,1fr))}
  .ferr .dir{margin-left:0;width:100%;justify-content:space-between}
 }
@@ -289,6 +295,47 @@ tr.clica{cursor:pointer}tr.clica:hover td{background:rgba(0,90,227,.05)}
     <div class="tab vira"><table id="tRel"></table></div><div class="cards-cel" id="cRel"></div>
   </div></section>
 
+  <section class="tela" id="t-links"><div class="ajustes">
+    <div class="card"><div class="cab"><h2>Copiar parâmetros</h2></div>
+      <p style="color:var(--fraco);margin-bottom:10px">Cole no campo "Parâmetros de URL" do anúncio. A venda liga ao gasto pelo ID depois do <b>|</b>.</p>
+      <div class="canais" id="canais"></div><div id="paramTxt"></div>
+    </div>
+    <div class="card"><div class="cab"><h2>Link orgânico</h2></div>
+      <p style="color:var(--fraco);margin-bottom:10px">Um link por rede e vídeo. Conta o clique e leva para a página com as UTMs.</p>
+      <div class="ger">
+        <div><label>Rede</label><select id="gRede"><option>youtube</option><option>tiktok</option><option>instagram</option><option>facebook</option><option>kwai</option></select></div>
+        <div><label>Onde</label><select id="gMeio"><option>bio</option><option>descricao</option><option>comentario</option><option>shorts</option><option>stories</option><option>fixado</option></select></div>
+        <div><label>Destino (nome em DESTINOS)</label><input id="gDest" placeholder="aula-ia"></div>
+        <div><label>ID do vídeo</label><input id="gVid" placeholder="ex.: dQw4w9WgXcQ"></div>
+        <div><label>Campanha (opcional)</label><input id="gCp" placeholder="organico"></div>
+      </div>
+      <div class="cod"><code id="gLink"></code><button class="btn" onclick="copiar('gLink',this)">Copiar</button></div>
+      <div class="cab"><h2>WhatsApp com anúncio</h2></div>
+      <div class="ger"><div><label>Número conectado (só dígitos)</label><input id="zNum" placeholder="5511999990000" inputmode="numeric"></div>
+        <div><label>Anúncio (utm_content)</label><input id="zAn" placeholder="{{ad.name}}|{{ad.id}}"></div>
+        <div><label>Campanha</label><input id="zCp" placeholder="{{campaign.name}}|{{campaign.id}}"></div></div>
+      <p style="color:var(--fraco);font-size:12px">Fica salvo só neste aparelho. Só vale se o número estiver no segredo WHATSAPP_NUMERO; senão, usa o primeiro de lá.</p>
+      <div class="cod"><code id="zLink"></code><button class="btn" onclick="copiar('zLink',this)">Copiar</button></div>
+    </div>
+  </div></section>
+
+  <section class="tela" id="t-organico"><div class="card">
+    <div class="cab"><h2>Vendas por vídeo e rede</h2></div>
+    <div class="tab vira"><table id="tOrg"></table></div><div class="cards-cel" id="cOrg"></div>
+  </div></section>
+
+  <section class="tela" id="t-whatsapp"><div class="card">
+    <div class="cab"><h2>Conversas no WhatsApp por anúncio</h2></div>
+    <p style="color:var(--fraco);margin-bottom:12px">Cliques no link /w contam a abertura do WhatsApp, mas não se ligam à venda. Vendas aqui vêm só do link /r (token da conversa), mesmo que a conversa seja de antes do período.</p>
+    <div class="tab vira"><table id="tZap"></table></div><div class="cards-cel" id="cZap"></div>
+  </div></section>
+
+  <section class="tela" id="t-teste"><div class="card">
+    <div class="cab"><h2>Visita de teste (48 h)</h2></div>
+    <p style="color:var(--fraco);margin-bottom:12px">Abra a página com o link do anúncio + <b>&amp;teste=1</b>, clique no checkout e veja aqui a campanha e o anúncio que chegaram. Venda de teste: webhook com <b>&amp;teste=1</b>. Nada disso entra nos números.</p>
+    <div class="tab vira"><table id="tTes"></table></div><div class="cards-cel" id="cTes"></div>
+  </div></section>
+
   <section class="tela" id="t-taxas"><div class="ajustes">
     <div class="card"><div class="cab"><h2>Imposto e despesas</h2></div>
       <div class="campo"><label>Imposto sobre vendas (%)</label><input type="number" step="0.01" id="aImposto"><p>Ex.: Simples Nacional 6%. Calculado sobre o faturamento bruto.</p></div>
@@ -331,6 +378,10 @@ const TELAS = [
   ["utms", "UTMs", '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/>'],
   ["pedidos", "Pedidos", '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>'],
   ["relatorios", "Relatórios", '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>'],
+  ["organico", "Orgânico", '<path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>'],
+  ["whatsapp", "WhatsApp", '<path d="M21 11.5a8.4 8.4 0 0 1-12.6 7.3L3 21l2.2-5.3A8.4 8.4 0 1 1 21 11.5z"/>'],
+  ["links", "Links", '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>'],
+  ["teste", "Teste", '<path d="M9 2h6M10 2v6L4 20a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2L14 8V2"/>'],
   ["taxas", "Taxas", '<path d="M19 5L5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>'],
 ];
 let tela = TELAS.some((t) => t[0] === localStorage.r_tela) ? localStorage.r_tela : "resumo";
@@ -530,14 +581,57 @@ async function relatorios() {
     { k: "valor", n: "Faturamento", f: R }, { k: "lucro", n: "Lucro", f: corL }, { k: "roas", n: "ROAS", f: corR }], r, totais(r, por === "hora" ? "24 HORAS" : `${r.length} DIAS`));
 }
 
+// ===== r7: orgânico, WhatsApp, teste, links =====
+const MEDIR = SB + "/functions/v1/medir";
+async function organico() {
+  const d = datas(), x = await rpc("r_organico", { de: d[0], ate: d[1] });
+  tabela("tOrg", "cOrg", [{ k: "video", n: "Vídeo", f: (v, l) => `${esc(l.rede)} · ${esc(v || "(sem id)")}` }, { k: "meio", n: "Onde" }, { k: "cliques", n: "Cliques", f: N }, { k: "vendas", n: "Vendas", f: N },
+    { k: "conversao", n: "Conversão", f: P }, { k: "valor", n: "Faturamento", f: R }, { k: "liquido", n: "Líquido", f: R }], x.linhas, totais(x.linhas, `${x.linhas.length} VÍDEOS`));
+}
+async function whatsapp() {
+  const d = datas(), x = await rpc("r_whatsapp", { de: d[0], ate: d[1] }), t = totais(x.linhas, `${x.linhas.length} ANÚNCIOS`);
+  t.conversas = x.linhas.reduce((a, l) => a + l.conversas, 0);
+  tabela("tZap", "cZap", [{ k: "anuncio", n: "Anúncio", f: nome }, { k: "campanha", n: "Campanha", f: nome }, { k: "cliques", n: "Cliques no link", f: N }, { k: "conversas", n: "Conversas", f: N },
+    { k: "vendas", n: "Vendas", f: N }, { k: "valor", n: "Faturamento", f: R }], x.linhas, t);
+}
+async function teste() {
+  const x = await rpc("r_testes", {}), dt = (v) => new Date(v).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: fuso });
+  const l = [...x.visitas.map((v) => ({ ...v, o: v.tipo === "checkout" ? "Checkout" : "Visita", onde: v.tipo === "checkout" ? v.destino : v.pagina })),
+    ...x.vendas.map((v) => ({ ...v, o: "Venda " + (v.situacao || ""), onde: v.plataforma }))];
+  tabela("tTes", "cTes", [{ k: "quando", n: "Quando", f: dt }, { k: "o", n: "O quê" }, { k: "onde", n: "Onde" }, { k: "utm_campaign", n: "Campanha", f: nome }, { k: "utm_content", n: "Anúncio", f: nome }, { k: "src", n: "src", f: nome }], l);
+}
+const PARAMS = {
+  Meta: "utm_source=facebook&utm_campaign={{campaign.name}}|{{campaign.id}}&utm_medium={{adset.name}}|{{adset.id}}&utm_content={{ad.name}}|{{ad.id}}&utm_term={{placement}}",
+  TikTok: "utm_source=tiktok&utm_campaign=__CAMPAIGN_NAME__|__CAMPAIGN_ID__&utm_medium=__AID_NAME__|__AID__&utm_content=__CID_NAME__|__CID__&utm_term=__PLACEMENT__",
+  "YouTube orgânico": "utm_source=youtube&utm_medium=descricao&utm_campaign=organico&utm_content=<ID do vídeo>",
+  Bio: "utm_source=instagram&utm_medium=bio&utm_campaign=organico&utm_content=bio",
+};
+let canal = "Meta";
+function links() {
+  $("canais").innerHTML = Object.keys(PARAMS).map((k) => `<button class="${k === canal ? "on" : ""}" data-c="${esc(k)}">${esc(k)}</button>`).join("");
+  $("canais").querySelectorAll("button").forEach((b) => (b.onclick = () => { canal = b.dataset.c; links(); }));
+  $("paramTxt").innerHTML = `<div class="cod"><code id="pTxt">${esc(PARAMS[canal])}</code><button class="btn" onclick="copiar('pTxt',this)">Copiar</button></div>` +
+    (canal === "Meta" ? "" : canal === "TikTok" ? "<p style='color:var(--fraco);font-size:12px'>Macros do TikTok Ads (campanha, grupo, anúncio). Gasto do TikTok ainda não é puxado: as vendas aparecem em UTMs.</p>" : "<p style='color:var(--fraco);font-size:12px'>Para contar o clique também, use o gerador de link orgânico ao lado.</p>");
+  $("zNum").value = localStorage.r_zap || ""; gerar();
+}
+function gerar() {
+  const q = (o) => Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
+  $("gLink").textContent = `${MEDIR}/l?` + q({ d: $("gDest").value.trim() || "padrao", s: $("gRede").value, m: $("gMeio").value, v: $("gVid").value.trim(), cp: $("gCp").value.trim() });
+  localStorage.r_zap = $("zNum").value.replace(/\D/g, "");
+  $("zLink").textContent = `${MEDIR}/w?` + q({ n: localStorage.r_zap, a: $("zAn").value.trim() || "{{ad.name}}|{{ad.id}}", cp: $("zCp").value.trim() || "{{campaign.name}}|{{campaign.id}}" });
+}
+["gRede", "gMeio", "gDest", "gVid", "gCp", "zNum", "zAn", "zCp"].forEach((id) => ($(id).oninput = gerar));
+function copiar(id, b) { const t = $(id).textContent; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).catch(() => { const r = document.createRange(); r.selectNodeContents($(id)); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand("copy"); })
+  .finally(() => { const o = b.textContent; b.textContent = "Copiado"; setTimeout(() => (b.textContent = o), 1500); }); }
+
 // ===== navegação, ajustes, entrar =====
-const FUNCOES = { resumo, campanhas, utms, pedidos, relatorios, taxas: async () => {} };
-const TIT = { resumo: "Resumo", campanhas: "Meta · Campanhas", utms: "UTMs", pedidos: "Pedidos", relatorios: "Relatórios", taxas: "Taxas" };
+const FUNCOES = { resumo, campanhas, utms, pedidos, relatorios, organico, whatsapp, teste, links: async () => links(), taxas: async () => {} };
+const TIT = { resumo: "Resumo", campanhas: "Meta · Campanhas", utms: "UTMs", pedidos: "Pedidos", relatorios: "Relatórios", organico: "Orgânico", whatsapp: "WhatsApp", links: "Links e parâmetros", teste: "Teste", taxas: "Taxas" };
 function irPara(t) {
   tela = t; localStorage.r_tela = t;
   document.querySelectorAll("[data-t]").forEach((a) => a.classList.toggle("on", a.dataset.t === t));
   document.querySelectorAll(".tela").forEach((s) => s.classList.toggle("on", s.id === "t-" + t));
-  $("cardFiltros").hidden = t === "taxas"; $("tituloFiltro").textContent = TIT[t];
+  $("cardFiltros").hidden = ["taxas", "links", "teste"].includes(t); $("tituloFiltro").textContent = TIT[t];
   const cf = $("cardFiltros"), emb = t === "campanhas";
   if (emb) { $("slotFiltros").appendChild(cf); $("slotAtual").append($("atual"), cf.querySelector(".btn")); }
   else if (cf.parentElement.id === "slotFiltros") { $("avisos").after(cf); cf.querySelector(".cab > div").append($("atual"), $("slotAtual").querySelector(".btn")); }
@@ -607,8 +701,8 @@ document.querySelectorAll(".k[data-i] h6").forEach((h) => { const i = document.c
   const mostra = (e) => { const d = $("dica"); d.textContent = h.parentElement.dataset.i; d.style.display = "block"; const r = i.getBoundingClientRect(); d.style.left = Math.max(8, Math.min(innerWidth - 290, r.left - 130)) + "px"; d.style.top = r.bottom + 8 + "px"; if (e) e.stopPropagation(); };
   i.onmouseenter = mostra; i.onclick = mostra; i.onmouseleave = () => ($("dica").style.display = "none"); });
 document.addEventListener("click", () => ($("dica").style.display = "none"));
-setInterval(() => { if (!document.hidden && !$("app").hidden && tela !== "taxas") carregar(); }, 60000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("app").hidden && tela !== "taxas") carregar(); });
+setInterval(() => { if (!document.hidden && !$("app").hidden && !["taxas", "links"].includes(tela)) carregar(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("app").hidden && !["taxas", "links"].includes(tela)) carregar(); });
 tema(localStorage.r_tema || "escuro"); pintaOlho(); maisFiltros(localStorage.r_mais === "1");
 $("periodo").value = localStorage.r_periodo && localStorage.r_periodo !== "livre" ? localStorage.r_periodo : "hoje";
 $("aImposto").value = ajuste("imposto", 0); $("aImpMeta").value = ajuste("impmeta", 0); $("aImpUsd").value = localStorage.r_impusd ?? ""; $("aDesp").value = ajuste("desp", 0); $("aMeta").value = ajuste("meta", 0);
@@ -637,6 +731,9 @@ function demo(fn, c) {
   if (fn === "r_utms" && c.campo === "lugar") return { gasto_total: 1700, linhas: [["principal", 20, 3900, 3550], ["orderbump", 9, 243, 220], ["upsell", 3, 591, 540]].map(([nome, vendas, valor, liquido]) => ({ nome, vendas, valor, liquido, gasto: null, imposto_meta_valor: null, lucro: null })) };
   if (fn === "r_utms") return { gasto_total: 1700, linhas: [{ nome: "ang3-video|1202003", vendas: 20, valor: 3900, liquido: 3550, gasto: 800 }, { nome: "ang1-img|1202004", vendas: 6, valor: 1100, liquido: 1000, gasto: 700 }].map((l) => ({ ...l, imposto_meta_valor: l.gasto * (c.imposto_meta || 0) / 100, lucro: l.liquido - l.gasto - l.gasto * (c.imposto_meta || 0) / 100 })) };
   if (fn === "r_pedidos") { const linhas = [...Array(8)].map((_, i) => ({ quando: new Date(Date.now() - i * 33e5).toISOString(), situacao: i % 4 === 3 ? "pendente" : "aprovada", produto: "Aula IA", valor: 97, liquido: 88.3, moeda: "BRL", metodo: i % 2 ? "cartao" : "pix", plataforma: "hotmart", utm_campaign: "VSL-12|1202001", utm_content: "ang3-video|1202003", lugar: ["principal", "orderbump", "upsell", "voltar"][i % 4], src: ["principal-p1|ang3-video|1202003", "", "upsell1|ang3-video|1202003", "voltar|ang3-video|1202003"][i % 4], gerada: new Date(Date.now() - i * 33e5).toISOString() })).filter((l) => (!c.situacao_f || l.situacao === c.situacao_f) && (!c.lugar_f || l.lugar === c.lugar_f)); return { total: linhas.length, linhas }; }
+  if (fn === "r_organico") return { linhas: [{ rede: "youtube", meio: "descricao", video: "dQw4w9WgXcQ", cliques: 412, vendas: 9, valor: 873, liquido: 790, conversao: 2.2 }, { rede: "tiktok", meio: "bio", video: "7451234567890", cliques: 230, vendas: 3, valor: 291, liquido: 262, conversao: 1.3 }, { rede: "instagram", meio: "stories", video: null, cliques: 88, vendas: 0, valor: 0, liquido: 0, conversao: 0 }] };
+  if (fn === "r_whatsapp") return { linhas: [{ anuncio: "ang3-video|1202003", campanha: "X1-vendas|1202001", cliques: 140, conversas: 96, vendas: 7, valor: 679 }, { anuncio: "ang1-img|1202004", campanha: "X1-vendas|1202001", cliques: 61, conversas: 40, vendas: 1, valor: 97 }] };
+  if (fn === "r_testes") { const t = (m) => new Date(Date.now() - m * 6e4).toISOString(); return { visitas: [{ quando: t(3), tipo: "checkout", pagina: "luiz100x.github.io/aula-ia/", destino: "pay.cakto.com.br/abc", utm_campaign: "VSL-12|1202001", utm_content: "ang3-video|1202003", src: "principal-p1|ang3-video|1202003" }, { quando: t(4), tipo: "visita", pagina: "luiz100x.github.io/aula-ia/", utm_campaign: "VSL-12|1202001", utm_content: "ang3-video|1202003", src: "ang3-video|1202003" }], vendas: [{ quando: t(1), plataforma: "cakto", situacao: "aprovada", valor: 97, utm_campaign: "VSL-12|1202001", utm_content: "ang3-video|1202003" }] }; }
   if (fn === "r_relatorio") return c.por === "hora" ? [...Array(24)].map((_, h) => ({ chave: h, vendas: h % 5, valor: (h % 5) * 97, gasto: null }))
     : [...Array(7)].map((_, i) => ({ chave: soma(c.ate, -i), vendas: 25 + i, valor: (25 + i) * 174, liquido: (25 + i) * 160, gasto: 1300 + i * 40, imposto_meta_valor: (1300 + i * 40) * (c.imposto_meta || 0) / 100, lucro: (25 + i) * 160 - 1300 - i * 40 - (1300 + i * 40) * (c.imposto_meta || 0) / 100, cliques: 1400, impressoes: 80000 }));
 }
