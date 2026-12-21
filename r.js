@@ -6,7 +6,10 @@
    o sck/src. Assim o webhook da venda volta dizendo de qual anúncio ela veio.
    Domínios próprios (outras páginas do funil, em outro endereço) também recebem
    as UTMs: <script src="r.js" data-proprios="luiz100x.github.io,meusite.com" defer>
-   ou window.R100X_PROPRIOS = ["meusite.com"] antes do script. */
+   ou window.R100X_PROPRIOS = ["meusite.com"] antes do script.
+   Lugar do funil (r5): <a href="https://pay..." data-lugar="popup"> manda src=popup|<utm_content>
+   (e o mesmo no sck). Página de voltar: window.R100X_LUGAR = "voltar" antes do script vale
+   para todos os links de checkout dela que não tiverem data-lugar. */
 (function () {
   var CHAVES = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid", "mlid", "src", "sck"];
   var CHECKOUT = /cakto|kiwify|hotmart|eduzz|monetizze|perfectpay|kirvano|ticto|braip|greenn|lastlink|attractpay|pay\.|checkout|wa\.me|whatsapp/i;
@@ -36,9 +39,20 @@
   try { localStorage.setItem(GUARDA, JSON.stringify(salvo)); } catch (e) {}
 
   // devolve o endereço com as UTMs (serve para link, formulário e botão que muda de página por código)
-  function link(href) {
+  var LUGAR_PAGINA = window.R100X_LUGAR ? String(window.R100X_LUGAR) : "";
+  var TOKEN = /^k[0-9a-f]{12}$/;
+  function limpaLugar(l) { return String(l || "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 30); }
+  // src = <lugar>|<utm_content>; o sck leva o token do WhatsApp (se houver) para o webhook achar o clique
+  function comLugar(d, lugar) {
+    lugar = limpaLugar(lugar); if (!lugar) return;
+    var base = salvo.utm_content || (salvo.src && !TOKEN.test(salvo.src) ? salvo.src.replace(/^[a-z0-9_-]+\|(?=.*\|)/i, "") : "") || salvo.utm_campaign || "";
+    var src = corta(lugar + (base ? "|" + base : ""), 120);
+    d.searchParams.set("src", src);
+    d.searchParams.set("sck", salvo.sck && TOKEN.test(salvo.sck) ? lugar + "|" + salvo.sck : src);
+  }
+  function link(href, lugar) {
     try {
-      var d = new URL(href, location.href), zap = /wa\.me|whatsapp/i.test(d.host);
+      var d = new URL(href, location.href), srcProprio = d.searchParams.get("src"), zap = /wa\.me|whatsapp/i.test(d.host);
       var meu = d.host !== location.host && proprio(d.host); // outra página minha: leva as UTMs
       if (!meu && (!CHECKOUT.test(d.href) || d.host === location.host && !/checkout/i.test(d.pathname))) return href;
       if (zap) { // no WhatsApp vai um código curto no fim da mensagem
@@ -47,17 +61,20 @@
       } else {
         CHAVES.forEach(function (k) { if (salvo[k] && !d.searchParams.get(k)) d.searchParams.set(k, salvo[k]); });
         // botões diferentes (plano, pop-up, voltar) mantêm o src próprio se já tiverem
+        // data-lugar vale sempre; o R100X_LUGAR da página só nos links sem src próprio
+        if (!meu && lugar) comLugar(d, lugar);
+        else if (!meu && LUGAR_PAGINA && !srcProprio) comLugar(d, LUGAR_PAGINA);
       }
       return d.toString();
     } catch (e) { return href; }
   }
   function marcar(a) {
     if (!a || !a.href || a.dataset.r100x === a.href) return; // o link mudou (plano, pop-up): marca de novo
-    var novo = link(a.href); if (novo !== a.href) a.href = novo; a.dataset.r100x = a.href;
+    var novo = link(a.href, a.getAttribute("data-lugar")); if (novo !== a.href) a.href = novo; a.dataset.r100x = a.href;
   }
   function marcarForm(f) {
     if (!f.action || f.dataset.r100x === f.action) return;
-    var novo = link(f.action); if (novo !== f.action) f.action = novo; f.dataset.r100x = f.action;
+    var novo = link(f.action, f.getAttribute("data-lugar")); if (novo !== f.action) f.action = novo; f.dataset.r100x = f.action;
   }
   function tudo() {
     Array.prototype.forEach.call(document.querySelectorAll("a[href]"), marcar);
@@ -67,6 +84,6 @@
   if (document.readyState !== "loading") tudo(); else document.addEventListener("DOMContentLoaded", tudo);
   var espera; new MutationObserver(function () { clearTimeout(espera); espera = setTimeout(tudo, 200); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["href", "action"] });
   document.addEventListener("submit", function (e) { if (e.target && e.target.action) marcarForm(e.target); }, true);
-  // botão que vai para o checkout por código: location.href = r100x.link("https://pay.cakto.com.br/...")
+  // botão que vai para o checkout por código: location.href = r100x.link("https://pay.cakto.com.br/...", "popup")
   window.r100x = { dados: salvo, link: link };
 })();

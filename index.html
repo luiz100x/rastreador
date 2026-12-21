@@ -119,6 +119,7 @@ tr.clica{cursor:pointer}tr.clica:hover td{background:rgba(0,90,227,.05)}
 .cc{border:1px solid var(--linha);border-radius:6px;padding:12px;margin-bottom:10px}
 .cc .n{font-weight:600;color:var(--forte);margin-bottom:8px;display:flex;justify-content:space-between;gap:8px;overflow:hidden}
 .cc .m{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:12px}.cc .m b{display:block;color:var(--forte);font-size:14px;overflow:hidden;text-overflow:ellipsis}
+.dupla{display:flex;gap:8px;width:380px;max-width:100%}.dupla select{flex:1;min-width:0}
 .ajustes{display:grid;grid-template-columns:1fr 1fr;gap:24px}
 .campo{margin-bottom:14px}.campo label{display:block;font-size:13px;margin-bottom:5px;color:var(--forte);font-weight:500}.campo p{font-size:12px;color:var(--fraco);margin-top:4px}
 #entrar{max-width:380px;margin:18vh auto;text-align:center}#entrar input{margin:16px 0;text-align:center}
@@ -233,6 +234,10 @@ tr.clica{cursor:pointer}tr.clica:hover td{background:rgba(0,90,227,.05)}
       <div class="k" data-i="Imposto sobre vendas (sobre o bruto) + imposto sobre o gasto no Meta. Ajuste em Taxas."><h6>Imposto total</h6><h2 id="imposto">–</h2><div class="sub" id="impostoX"></div></div>
       <div class="k" data-i="Despesas fixas por dia lançadas em Taxas (ferramentas, equipe...), vezes os dias do período."><h6>Despesas adicionais</h6><h2 id="despesas">–</h2></div>
 
+      <div class="k" data-i="CPP = Gastos com anúncios ÷ vendas pendentes (Pix gerado, boleto) das últimas 48 h."><h6>Custo por venda pendente</h6><h2 id="cpp">–</h2></div>
+      <div class="k" data-i="Conversão do checkout = aprovadas ÷ (aprovadas + pendentes + recusadas)."><h6>Conversão do checkout</h6><h2 id="convCk">–</h2><div class="sub" id="convCkN"></div></div>
+      <div class="k l6 l6c" data-i="Vendas aprovadas por lugar do funil (principal, bump, upsell, downsell, pop-up, voltar). Entre parênteses, os Pix gerados ainda pendentes."><h6>Vendas por lugar do funil</h6><div class="lista" id="lLugar"></div></div>
+
       <div class="k l6 l6c" data-i="Faturamento por hora (um dia) ou faturamento × gasto por dia (período)."><h6 id="tGraf">Faturamento por hora</h6><div class="barras" id="barras"></div><div class="eixo" id="eixo"></div></div>
       <div class="k l6 l6c" data-i="% das vendas geradas que foram pagas, por forma de pagamento. E os números do Meta."><h6>Taxa de Aprovação</h6><div class="medidores" id="medidores"></div>
         <div class="lista" style="margin-top:10px"><div>Cliques no link<b id="cliques">–</b></div><div>CPC<b id="cpc">–</b></div><div>CTR<b id="ctr">–</b></div><div>CPM<b id="cpm">–</b></div></div></div>
@@ -270,12 +275,12 @@ tr.clica{cursor:pointer}tr.clica:hover td{background:rgba(0,90,227,.05)}
   </section>
 
   <section class="tela" id="t-utms"><div class="card">
-    <div class="cab"><h2>Relatório de UTMs</h2><div style="width:230px"><select id="agrupar"><option value="utm_content">utm_content (anúncio)</option><option value="utm_campaign">utm_campaign</option><option value="utm_medium">utm_medium (conjunto)</option><option value="utm_source">utm_source</option><option value="src">src (botão)</option></select></div></div>
+    <div class="cab"><h2>Relatório de UTMs</h2><div style="width:230px"><select id="agrupar"><option value="utm_content">utm_content (anúncio)</option><option value="utm_campaign">utm_campaign</option><option value="utm_medium">utm_medium (conjunto)</option><option value="utm_source">utm_source</option><option value="src">src (botão)</option><option value="lugar">lugar do funil</option></select></div></div>
     <div class="tab vira"><table id="tUtm"></table></div><div class="cards-cel" id="cUtm"></div>
   </div></section>
 
   <section class="tela" id="t-pedidos"><div class="card">
-    <div class="cab"><h2>Pedidos</h2><div style="width:200px"><select id="status"><option value="">Qualquer</option><option value="aprovada">Aprovadas</option><option value="pendente">Pendentes</option><option value="recusada">Recusadas</option><option value="reembolsada">Reembolsadas</option></select></div></div>
+    <div class="cab"><h2>Pedidos</h2><div class="dupla"><select id="lugar" title="Lugar do funil"><option value="">Lugar</option><option value="principal">Principal</option><option value="orderbump">Order bump</option><option value="upsell">Upsell</option><option value="downsell">Downsell</option><option value="popup">Pop-up</option><option value="voltar">Voltar</option><option value="outro">Outro</option></select><select id="status" title="Situação"><option value="">Situação</option><option value="aprovada">Aprovadas</option><option value="pendente">Pendentes (Pix gerado)</option><option value="recusada">Recusadas</option><option value="reembolsada">Reembolsadas</option></select></div></div>
     <div class="tab vira"><table id="tPed"></table></div><div class="cards-cel" id="cPed"></div>
   </div></section>
 
@@ -374,6 +379,8 @@ const filtrosResumo = (d) => ({ de: d[0], ate: d[1], imposto: ajuste("imposto", 
   despesas: ajuste("desp", 0) * nDias(d), plataforma_f: $("plataforma").value || null, produto_f: $("produto").value || null, conta_f: $("conta").value || null });
 
 // ===== Resumo =====
+const LUGAR_ORDEM = ["principal", "orderbump", "upsell", "downsell", "popup", "voltar", "outro"];
+const LUGAR_NOME = { principal: "Principal", orderbump: "Order bump", upsell: "Upsell", downsell: "Downsell", popup: "Pop-up", voltar: "Voltar", outro: "Outro" };
 function variacao(id, atual, antes, bomSubir = true) {
   const el = $("v-" + id); if (!el) return;
   if (antes == null || atual == null || !+antes) { el.innerHTML = ""; return; }
@@ -425,6 +432,10 @@ async function resumo() {
   const max = Math.max(1, ...barras.map((x) => x.v));
   $("barras").innerHTML = barras.map((x) => `<div class="${x.g ? "g" : ""}" style="height:${x.v / max * 100}%" title="${x.t}"></div>`).join("");
   $("eixo").innerHTML = eixo.map((e) => `<span>${e}</span>`).join("");
+  set("cpp", R(a.pendentes.custo_por_pendente)); set("convCk", P(a.conversao_checkout)); set("convCkN", a.conversao_checkout == null ? "" : "aprovadas ÷ geradas");
+  const porL = Object.fromEntries((a.por_lugar || []).map((x) => [x.nome, x]));
+  lista("lLugar", [...LUGAR_ORDEM.filter((k) => k !== "outro" || porL.outro), ...Object.keys(porL).filter((k) => !LUGAR_ORDEM.includes(k))].map((k) => { const x = porL[k] || { vendas: 0, valor: 0, pendentes: 0 };
+    return `<div><span>${esc(LUGAR_NOME[k] || k)} (${N(x.vendas)}${x.pendentes ? ` · ${N(x.pendentes)} pend.` : ""})</span><b>${R(x.valor)}</b></div>`; }));
   lista("lProd", a.por_produto.map((x) => `<div><span>${esc(x.nome)} (${N(x.vendas)})</span><b>${R(x.valor)}</b></div>`));
   lista("lPlat", a.por_plataforma.map((x) => `<div><span>${esc(x.nome)} (${N(x.vendas)})</span><b>${R(x.valor)}</b></div>`));
   lista("lUlt", a.ultimas.slice(0, 7).map((v) => `<div><span>${new Date(v.quando).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: fuso })} <span class="pill p-${esc(v.situacao)}">${esc(v.situacao)}</span> ${esc(v.metodo || "")}</span><b>${R(v.valor)}</b></div>`));
@@ -499,16 +510,16 @@ document.querySelectorAll("#niveis button").forEach((b) => (b.onclick = () => { 
 async function utms() {
   const d = datas(), x = await rpc("r_utms", { de: d[0], ate: d[1], campo: $("agrupar").value, ...filtros() }), r = x.linhas.filter((l) => fonteOk(l.nome));
   r.forEach((l) => { l.roas = l.gasto ? l.valor / l.gasto : null; l.cpa = l.gasto && l.vendas ? l.gasto / l.vendas : null; });
-  tabela("tUtm", "cUtm", [{ k: "nome", n: $("agrupar").value }, { k: "vendas", n: "Vendas", f: N }, { k: "cpa", n: "CPA", f: R }, { k: "gasto", n: "Gastos", f: (v) => v == null ? "–" : R(v) },
+  tabela("tUtm", "cUtm", [{ k: "nome", n: $("agrupar").value === "lugar" ? "Lugar do funil" : $("agrupar").value, f: (v) => esc($("agrupar").value === "lugar" ? LUGAR_NOME[v] || v : v ?? "–") }, { k: "vendas", n: "Vendas", f: N }, { k: "cpa", n: "CPA", f: R }, { k: "gasto", n: "Gastos", f: (v) => v == null ? "–" : R(v) },
     { k: "valor", n: "Faturamento", f: R }, { k: "lucro", n: "Lucro", f: corL }, { k: "roas", n: "ROAS", f: corR }], r, (() => { const t = totais(r, `${r.length} RESULTADOS`); if ($("agrupar").value === "utm_content") { t.gasto = x.gasto_total; t.roas = t.gasto ? t.valor / t.gasto : null; t.cpa = t.gasto && t.vendas ? t.gasto / t.vendas : null; t.lucro = null; } return t; })());
 }
 async function pedidos() {
-  const d = datas(), x = await rpc("r_pedidos", { de: d[0], ate: d[1], situacao_f: $("status").value || null, plataforma_f: $("plataforma").value || null, produto_f: $("produto").value || null, conta_f: $("conta").value || null }), r = x.linhas.filter((l) => fonteOk(l.utm_campaign || l.utm_content) && (!$("tipo").value || l.metodo === $("tipo").value));
+  const d = datas(), x = await rpc("r_pedidos", { de: d[0], ate: d[1], situacao_f: $("status").value || null, lugar_f: $("lugar").value || null, plataforma_f: $("plataforma").value || null, produto_f: $("produto").value || null, conta_f: $("conta").value || null }), r = x.linhas.filter((l) => fonteOk(l.utm_campaign || l.utm_content) && (!$("tipo").value || l.metodo === $("tipo").value));
   if (x.total > r.length) aviso([`Mostrando os ${r.length} pedidos mais recentes de ${x.total}.`], "", "Lista parcial");
   const dt = (v) => new Date(v).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: fuso });
-  tabela("tPed", "cPed", [{ k: "quando", n: "Data", f: dt }, { k: "situacao", n: "Status", f: (v) => `<span class="pill p-${esc(v)}">${esc(v)}</span>` }, { k: "produto", n: "Produto" },
+  tabela("tPed", "cPed", [{ k: "quando", n: "Data", f: dt }, { k: "situacao", n: "Status", f: (v) => `<span class="pill p-${esc(v)}">${esc(v)}</span>` }, { k: "lugar", n: "Lugar", f: (v) => esc(LUGAR_NOME[v] || v || "–") }, { k: "produto", n: "Produto" },
     { k: "valor", n: "Fat. bruto", f: (v, l) => l.moeda === "BRL" || !l.moeda ? R(v) : `${esc(l.moeda)} ${Number(v).toLocaleString("pt-BR")}` }, { k: "liquido", n: "Fat. líquido", f: R }, { k: "metodo", n: "Tipo" }, { k: "plataforma", n: "Plataforma" },
-    { k: "utm_campaign", n: "utm_campaign", f: nome }, { k: "utm_content", n: "utm_content", f: nome }, { k: "src", n: "src", f: nome }], r);
+    { k: "src", n: "src", f: nome }, { k: "utm_campaign", n: "utm_campaign", f: nome }, { k: "utm_content", n: "utm_content", f: nome }], r);
 }
 async function relatorios() {
   const d = datas(), por = $("por").value, r = await rpc("r_relatorio", { de: d[0], ate: d[1], por, ...filtros() });
@@ -541,7 +552,7 @@ async function carregar() {
   } catch (e) { if (meu !== pedido) return; $("vivo").style.background = "var(--verm)"; aviso(["Erro ao carregar: " + e.message], "verm", "Erro ao carregar"); }
 }
 $("periodo").onchange = () => { const l = $("periodo").value === "livre"; $("boxDe").hidden = $("boxAte").hidden = !l; if (l && !$("de").value) { $("de").value = $("ate").value = hoje(); } localStorage.r_periodo = $("periodo").value; carregar(); };
-["de", "ate", "conta", "plataforma", "produto", "agrupar", "status", "por", "fonte", "tipo"].forEach((id) => ($(id).onchange = () => { if (["conta", "plataforma", "produto"].includes(id)) trilha.length = 0, nivel = nivelBase; carregar(); }));
+["de", "ate", "conta", "plataforma", "produto", "agrupar", "status", "lugar", "por", "fonte", "tipo"].forEach((id) => ($(id).onchange = () => { if (["conta", "plataforma", "produto"].includes(id)) trilha.length = 0, nivel = nivelBase; carregar(); }));
 function salvarAjustes() {
   [["aImposto", "imposto"], ["aImpMeta", "impmeta"], ["aImpUsd", "impusd"], ["aDesp", "desp"], ["aMeta", "meta"]].forEach(([i, k]) => (localStorage["r_" + k] = $(i).value || (k === "impusd" ? "" : "0")));
   $("salvo").textContent = "Salvo neste aparelho"; setTimeout(() => ($("salvo").textContent = ""), 2500);
@@ -611,7 +622,8 @@ function demo(fn, c) {
     const bruto = por_dia.reduce((a, x) => a + x.valor, 0), gasto = por_dia.reduce((a, x) => a + x.gasto, 0), vendas = Math.round(bruto / 174), liquido = bruto * .93;
     const imp = bruto * c.imposto / 100, im = gasto * c.imposto_meta / 100, lucro = liquido - gasto - imp - im - c.despesas;
     return { bruto, liquido, vendas, gasto, imposto: imp, imposto_meta: im, imposto_total: imp + im, despesas: c.despesas, lucro, ticket: bruto / vendas, cpa: gasto / vendas, roas: bruto / gasto, roi: liquido / (gasto + c.despesas), margem: lucro / liquido * 100,
-      pendentes: { n: 7, valor: 1218.5 * s }, reembolsos: { n: 1, valor: 97 }, aprovacao_pix: 78.4, aprovacao_cartao: 91.2, sem_cotacao: 0, gasto_sem_filtro: false,
+      pendentes: { n: 7, valor: 1218.5 * s, antigos: 0, custo_por_pendente: gasto / 7 }, conversao_checkout: 71.3,
+      por_lugar: [{ nome: "principal", vendas: Math.round(vendas * .7), valor: bruto * .7, pendentes: 5 }, { nome: "orderbump", vendas: Math.round(vendas * .18), valor: bruto * .12, pendentes: 2 }, { nome: "upsell", vendas: Math.round(vendas * .08), valor: bruto * .14, pendentes: 0 }, { nome: "voltar", vendas: Math.round(vendas * .04), valor: bruto * .04, pendentes: 0 }], reembolsos: { n: 1, valor: 97 }, aprovacao_pix: 78.4, aprovacao_cartao: 91.2, sem_cotacao: 0, gasto_sem_filtro: false,
       por_metodo: [{ nome: "pix", vendas: Math.round(vendas * .62) }, { nome: "cartao", vendas: Math.round(vendas * .33) }, { nome: "boleto", vendas: Math.round(vendas * .05) }],
       meta: { cliques: Math.round(gasto / .9), impressoes: Math.round(gasto * 62) }, por_dia, por_hora: [...Array(24)].map((_, h) => ({ h, valor: (h < 6 ? 60 : 180 + (h * 53) % 260) * s })),
       por_produto: [{ nome: "Aula IA", vendas: Math.round(vendas * .6), valor: bruto * .6 }, { nome: "Order bump", vendas: Math.round(vendas * .4), valor: bruto * .4 }],
@@ -621,8 +633,9 @@ function demo(fn, c) {
   }
   if (fn === "r_niveis") return { linhas: c.nivel === "conta" ? [linha("act_1", 1500, 6100, "act_1"), linha("act_2", 400, 900, "act_2")]
     : [linha(`VSL-${c.nivel}-A`, 800, 3900, "1"), linha(`VSL-${c.nivel}-B`, 600, 1600, "2"), linha(`X1-${c.nivel}-C`, 500, 400, "3")] };
+  if (fn === "r_utms" && c.campo === "lugar") return { gasto_total: 1700, linhas: [["principal", 20, 3900, 3550], ["orderbump", 9, 243, 220], ["upsell", 3, 591, 540]].map(([nome, vendas, valor, liquido]) => ({ nome, vendas, valor, liquido, gasto: null, imposto_meta_valor: null, lucro: null })) };
   if (fn === "r_utms") return { gasto_total: 1700, linhas: [{ nome: "ang3-video|1202003", vendas: 20, valor: 3900, liquido: 3550, gasto: 800 }, { nome: "ang1-img|1202004", vendas: 6, valor: 1100, liquido: 1000, gasto: 700 }].map((l) => ({ ...l, imposto_meta_valor: l.gasto * (c.imposto_meta || 0) / 100, lucro: l.liquido - l.gasto - l.gasto * (c.imposto_meta || 0) / 100 })) };
-  if (fn === "r_pedidos") return { total: 8, linhas: [...Array(8)].map((_, i) => ({ quando: new Date(Date.now() - i * 33e5).toISOString(), situacao: i % 4 === 3 ? "pendente" : "aprovada", produto: "Aula IA", valor: 97, liquido: 88.3, moeda: "BRL", metodo: i % 2 ? "cartao" : "pix", plataforma: "hotmart", utm_campaign: "VSL-12|1202001", utm_content: "ang3-video|1202003", src: "ang3-video|1202003" })) };
+  if (fn === "r_pedidos") { const linhas = [...Array(8)].map((_, i) => ({ quando: new Date(Date.now() - i * 33e5).toISOString(), situacao: i % 4 === 3 ? "pendente" : "aprovada", produto: "Aula IA", valor: 97, liquido: 88.3, moeda: "BRL", metodo: i % 2 ? "cartao" : "pix", plataforma: "hotmart", utm_campaign: "VSL-12|1202001", utm_content: "ang3-video|1202003", lugar: ["principal", "orderbump", "upsell", "voltar"][i % 4], src: ["principal-p1|ang3-video|1202003", "", "upsell1|ang3-video|1202003", "voltar|ang3-video|1202003"][i % 4], gerada: new Date(Date.now() - i * 33e5).toISOString() })).filter((l) => (!c.situacao_f || l.situacao === c.situacao_f) && (!c.lugar_f || l.lugar === c.lugar_f)); return { total: linhas.length, linhas }; }
   if (fn === "r_relatorio") return c.por === "hora" ? [...Array(24)].map((_, h) => ({ chave: h, vendas: h % 5, valor: (h % 5) * 97, gasto: null }))
     : [...Array(7)].map((_, i) => ({ chave: soma(c.ate, -i), vendas: 25 + i, valor: (25 + i) * 174, liquido: (25 + i) * 160, gasto: 1300 + i * 40, imposto_meta_valor: (1300 + i * 40) * (c.imposto_meta || 0) / 100, lucro: (25 + i) * 160 - 1300 - i * 40 - (1300 + i * 40) * (c.imposto_meta || 0) / 100, cliques: 1400, impressoes: 80000 }));
 }
