@@ -228,7 +228,7 @@ tr.clica{cursor:pointer}tr.clica:hover td{background:rgba(0,90,227,.05)}
       <div class="k l2" data-i="ROI = Faturamento Líquido ÷ (Gastos com anúncios + Despesas)."><h6>ROI</h6><h2 id="roi">–</h2></div>
       <div class="k" data-i="Margem = Lucro ÷ Faturamento Líquido."><h6>Margem</h6><h2 id="margem">–</h2></div>
 
-      <div class="k" data-i="Valor das vendas pendentes (Pix gerado, boleto impresso)."><h6>Vendas Pendentes</h6><h2 id="pend">–</h2><div class="sub" id="pendN"></div></div>
+      <div class="k" data-i="Valor das vendas pendentes (Pix gerado, boleto impresso) das últimas 48 h. As mais antigas continuam em Pedidos."><h6>Vendas Pendentes</h6><h2 id="pend">–</h2><div class="sub" id="pendN"></div></div>
       <div class="k" data-i="Valor das vendas reembolsadas e chargebacks."><h6>Reembolsos</h6><h2 id="reemb">–</h2><div class="sub" id="reembN"></div></div>
       <div class="k" data-i="Imposto sobre vendas (sobre o bruto) + imposto sobre o gasto no Meta. Ajuste em Taxas."><h6>Imposto total</h6><h2 id="imposto">–</h2><div class="sub" id="impostoX"></div></div>
       <div class="k" data-i="Despesas fixas por dia lançadas em Taxas (ferramentas, equipe...), vezes os dias do período."><h6>Despesas adicionais</h6><h2 id="despesas">–</h2></div>
@@ -288,6 +288,7 @@ tr.clica{cursor:pointer}tr.clica:hover td{background:rgba(0,90,227,.05)}
     <div class="card"><div class="cab"><h2>Imposto e despesas</h2></div>
       <div class="campo"><label>Imposto sobre vendas (%)</label><input type="number" step="0.01" id="aImposto"><p>Ex.: Simples Nacional 6%. Calculado sobre o faturamento bruto.</p></div>
       <div class="campo"><label>Imposto sobre gastos em anúncios do Meta (%)</label><input type="number" step="0.01" id="aImpMeta"><p>O imposto que o Meta cobra por cima do gasto (no Brasil, cerca de 12,15%).</p></div>
+      <div class="campo"><label>Imposto/IOF sobre gasto em dólar (%)</label><input type="number" step="0.01" id="aImpUsd"><p>Vale só para as contas do Meta em dólar (USD), no lugar do campo acima (vazio = usa o campo acima). Ex.: IOF do cartão internacional.</p></div>
       <div class="campo"><label>Despesas fixas por dia (R$)</label><input type="number" step="0.01" id="aDesp"><p>Ferramentas, equipe, etc. Entra no lucro de cada dia do período.</p></div>
       <div class="campo"><label>Meta de lucro por dia (R$)</label><input type="number" step="0.01" id="aMeta"><p>Mostra no cartão Lucro quanto falta para bater a meta.</p></div>
       <button class="btn" onclick="salvarAjustes()">Salvar</button> <small id="salvo" style="color:var(--verde)"></small>
@@ -367,8 +368,9 @@ async function rpc(fn, corpo) {
   if (!r.ok) { if (/codigo errado/.test(t)) { sair(); throw new Error("código errado"); } throw new Error(t.slice(0, 140)); }
   return JSON.parse(t);
 }
-const filtros = () => ({ plataforma_f: $("plataforma").value || null, produto_f: $("produto").value || null, conta_f: $("conta").value || null, imposto: ajuste("imposto", 0), imposto_meta: ajuste("impmeta", 0) });
-const filtrosResumo = (d) => ({ de: d[0], ate: d[1], imposto: ajuste("imposto", 0), imposto_meta: ajuste("impmeta", 0),
+const filtros = () => ({ plataforma_f: $("plataforma").value || null, produto_f: $("produto").value || null, conta_f: $("conta").value || null, imposto: ajuste("imposto", 0), imposto_meta: ajuste("impmeta", 0), imposto_meta_usd: impUsd() });
+const impUsd = () => localStorage.r_impusd == null || localStorage.r_impusd === "" ? null : ajuste("impusd", 0);
+const filtrosResumo = (d) => ({ de: d[0], ate: d[1], imposto: ajuste("imposto", 0), imposto_meta: ajuste("impmeta", 0), imposto_meta_usd: impUsd(),
   despesas: ajuste("desp", 0) * nDias(d), plataforma_f: $("plataforma").value || null, produto_f: $("produto").value || null, conta_f: $("conta").value || null });
 
 // ===== Resumo =====
@@ -402,7 +404,7 @@ async function resumo() {
   const set = (id, v) => ($(id).textContent = v);
   set("liquido", R(a.liquido)); set("gasto", R(a.gasto)); set("roas", X(a.roas)); set("lucro", R(a.lucro));
   set("bruto", R(a.bruto)); set("vendas", N(a.vendas)); set("ticket", R(a.ticket)); set("cpa", R(a.cpa));
-  set("roi", X(a.roi)); set("margem", P(a.margem)); set("pend", R(a.pendentes.valor)); set("pendN", `${N(a.pendentes.n)} vendas`);
+  set("roi", X(a.roi)); set("margem", P(a.margem)); set("pend", R(a.pendentes.valor)); set("pendN", `${N(a.pendentes.n)} vendas${a.pendentes.antigos ? ` · ${N(a.pendentes.antigos)} com mais de 48 h fora` : ""}`);
   set("reemb", R(a.reembolsos.valor)); set("reembN", `${N(a.reembolsos.n)} vendas`);
   set("imposto", R(a.imposto_total)); set("impostoX", `vendas ${R(a.imposto)} · Meta ${R(a.imposto_meta)}`); set("despesas", R(a.despesas));
   $("kLucro").className = "k " + (a.lucro > 0 ? "pos" : a.lucro < 0 ? "neg" : "");
@@ -464,7 +466,10 @@ const corL = (v) => v == null ? "–" : `<b style="color:${v > 0 ? "var(--verde)
 function totais(l, rot) {
   const s = (k) => l.reduce((a, x) => a + (+x[k] || 0), 0), temGasto = l.some((x) => x.gasto != null);
   const t = { rot, vendas: s("vendas"), valor: s("valor"), liquido: s("liquido"), cliques: s("cliques"), impressoes: s("impressoes"), gasto: temGasto ? s("gasto") : null };
-  t.lucro = t.gasto == null ? null : t.liquido - t.gasto - t.valor * ajuste("imposto", 0) / 100 - t.gasto * ajuste("impmeta", 0) / 100; t.roas = t.gasto ? t.valor / t.gasto : null; t.cpa = t.gasto && t.vendas ? t.gasto / t.vendas : null;
+  // r4: o imposto da Meta vem calculado por linha (conta em USD tem o seu); sem ele, cai na taxa única
+  const impMeta = l.some((x) => x.imposto_meta_valor != null) ? s("imposto_meta_valor") : (t.gasto || 0) * ajuste("impmeta", 0) / 100;
+  t.imposto_meta_valor = t.gasto == null ? null : impMeta;
+  t.lucro = t.gasto == null ? null : t.liquido - t.gasto - t.valor * ajuste("imposto", 0) / 100 - impMeta; t.roas = t.gasto ? t.valor / t.gasto : null; t.cpa = t.gasto && t.vendas ? t.gasto / t.vendas : null;
   t.roi = t.gasto ? t.liquido / t.gasto : null; t.margem = t.liquido && t.lucro != null ? t.lucro / t.liquido * 100 : null;
   t.cpc = t.cliques ? t.gasto / t.cliques : null; t.ctr = t.impressoes ? t.cliques / t.impressoes * 100 : null; t.cpm = t.impressoes ? t.gasto / t.impressoes * 1000 : null;
   return t;
@@ -498,7 +503,7 @@ async function utms() {
     { k: "valor", n: "Faturamento", f: R }, { k: "lucro", n: "Lucro", f: corL }, { k: "roas", n: "ROAS", f: corR }], r, (() => { const t = totais(r, `${r.length} RESULTADOS`); if ($("agrupar").value === "utm_content") { t.gasto = x.gasto_total; t.roas = t.gasto ? t.valor / t.gasto : null; t.cpa = t.gasto && t.vendas ? t.gasto / t.vendas : null; t.lucro = null; } return t; })());
 }
 async function pedidos() {
-  const d = datas(), x = await rpc("r_pedidos", { de: d[0], ate: d[1], situacao_f: $("status").value || null, ...filtros() }), r = x.linhas.filter((l) => fonteOk(l.utm_campaign || l.utm_content) && (!$("tipo").value || l.metodo === $("tipo").value));
+  const d = datas(), x = await rpc("r_pedidos", { de: d[0], ate: d[1], situacao_f: $("status").value || null, plataforma_f: $("plataforma").value || null, produto_f: $("produto").value || null, conta_f: $("conta").value || null }), r = x.linhas.filter((l) => fonteOk(l.utm_campaign || l.utm_content) && (!$("tipo").value || l.metodo === $("tipo").value));
   if (x.total > r.length) aviso([`Mostrando os ${r.length} pedidos mais recentes de ${x.total}.`], "", "Lista parcial");
   const dt = (v) => new Date(v).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: fuso });
   tabela("tPed", "cPed", [{ k: "quando", n: "Data", f: dt }, { k: "situacao", n: "Status", f: (v) => `<span class="pill p-${esc(v)}">${esc(v)}</span>` }, { k: "produto", n: "Produto" },
@@ -538,7 +543,7 @@ async function carregar() {
 $("periodo").onchange = () => { const l = $("periodo").value === "livre"; $("boxDe").hidden = $("boxAte").hidden = !l; if (l && !$("de").value) { $("de").value = $("ate").value = hoje(); } localStorage.r_periodo = $("periodo").value; carregar(); };
 ["de", "ate", "conta", "plataforma", "produto", "agrupar", "status", "por", "fonte", "tipo"].forEach((id) => ($(id).onchange = () => { if (["conta", "plataforma", "produto"].includes(id)) trilha.length = 0, nivel = nivelBase; carregar(); }));
 function salvarAjustes() {
-  [["aImposto", "imposto"], ["aImpMeta", "impmeta"], ["aDesp", "desp"], ["aMeta", "meta"]].forEach(([i, k]) => (localStorage["r_" + k] = $(i).value || "0"));
+  [["aImposto", "imposto"], ["aImpMeta", "impmeta"], ["aImpUsd", "impusd"], ["aDesp", "desp"], ["aMeta", "meta"]].forEach(([i, k]) => (localStorage["r_" + k] = $(i).value || (k === "impusd" ? "" : "0")));
   $("salvo").textContent = "Salvo neste aparelho"; setTimeout(() => ($("salvo").textContent = ""), 2500);
 }
 function tema(t) { document.documentElement.dataset.tema = t; localStorage.r_tema = t; document.querySelectorAll(".temas button").forEach((b) => b.classList.toggle("on", b.dataset.tema === t)); }
@@ -594,12 +599,12 @@ setInterval(() => { if (!document.hidden && !$("app").hidden && tela !== "taxas"
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("app").hidden && tela !== "taxas") carregar(); });
 tema(localStorage.r_tema || "escuro"); pintaOlho(); maisFiltros(localStorage.r_mais === "1");
 $("periodo").value = localStorage.r_periodo && localStorage.r_periodo !== "livre" ? localStorage.r_periodo : "hoje";
-$("aImposto").value = ajuste("imposto", 0); $("aImpMeta").value = ajuste("impmeta", 0); $("aDesp").value = ajuste("desp", 0); $("aMeta").value = ajuste("meta", 0);
+$("aImposto").value = ajuste("imposto", 0); $("aImpMeta").value = ajuste("impmeta", 0); $("aImpUsd").value = localStorage.r_impusd ?? ""; $("aDesp").value = ajuste("desp", 0); $("aMeta").value = ajuste("meta", 0);
 
 // ===== demonstração (?demo=1): números falsos só para ver o visual =====
 function demo(fn, c) {
   const s = (+String(c.de || "").split("-").join("") % 97) / 97 + .5;
-  const linha = (nome, g, v, id) => ({ id, nome, gasto: g * s, vendas: Math.round(v / 97 * s), valor: v * s, liquido: v * .91 * s, lucro: (v * .91 - g) * s, cliques: Math.round(g * 1.1), impressoes: Math.round(g * 60), roas: v / g, cpa: g / (v / 97), roi: v * .91 / g, margem: (v * .91 - g) / (v * .91) * 100, cpc: .9, ctr: 1.8, cpm: 16 });
+  const linha = (nome, g, v, id) => ({ id, nome, gasto: g * s, vendas: Math.round(v / 97 * s), valor: v * s, liquido: v * .91 * s, lucro: (v * .91 - g) * s - g * s * (c.imposto_meta || 0) / 100, imposto_meta_valor: g * s * (c.imposto_meta || 0) / 100, cliques: Math.round(g * 1.1), impressoes: Math.round(g * 60), roas: v / g, cpa: g / (v / 97), roi: v * .91 / g, margem: (v * .91 - g) / (v * .91) * 100, cpc: .9, ctr: 1.8, cpm: 16 });
   if (fn === "r_painel") {
     const dias = []; for (let d = c.de; d <= c.ate; d = soma(d, 1)) dias.push(d);
     const por_dia = dias.map((d, i) => ({ dia: d, valor: (5200 + (i * 937) % 2400) * s, gasto: (1300 + (i * 311) % 500) * s }));
@@ -616,10 +621,10 @@ function demo(fn, c) {
   }
   if (fn === "r_niveis") return { linhas: c.nivel === "conta" ? [linha("act_1", 1500, 6100, "act_1"), linha("act_2", 400, 900, "act_2")]
     : [linha(`VSL-${c.nivel}-A`, 800, 3900, "1"), linha(`VSL-${c.nivel}-B`, 600, 1600, "2"), linha(`X1-${c.nivel}-C`, 500, 400, "3")] };
-  if (fn === "r_utms") return { gasto_total: 1700, linhas: [{ nome: "ang3-video|1202003", vendas: 20, valor: 3900, liquido: 3550, gasto: 800 }, { nome: "ang1-img|1202004", vendas: 6, valor: 1100, liquido: 1000, gasto: 700 }].map((l) => ({ ...l, lucro: l.liquido - l.gasto })) };
+  if (fn === "r_utms") return { gasto_total: 1700, linhas: [{ nome: "ang3-video|1202003", vendas: 20, valor: 3900, liquido: 3550, gasto: 800 }, { nome: "ang1-img|1202004", vendas: 6, valor: 1100, liquido: 1000, gasto: 700 }].map((l) => ({ ...l, imposto_meta_valor: l.gasto * (c.imposto_meta || 0) / 100, lucro: l.liquido - l.gasto - l.gasto * (c.imposto_meta || 0) / 100 })) };
   if (fn === "r_pedidos") return { total: 8, linhas: [...Array(8)].map((_, i) => ({ quando: new Date(Date.now() - i * 33e5).toISOString(), situacao: i % 4 === 3 ? "pendente" : "aprovada", produto: "Aula IA", valor: 97, liquido: 88.3, moeda: "BRL", metodo: i % 2 ? "cartao" : "pix", plataforma: "hotmart", utm_campaign: "VSL-12|1202001", utm_content: "ang3-video|1202003", src: "ang3-video|1202003" })) };
   if (fn === "r_relatorio") return c.por === "hora" ? [...Array(24)].map((_, h) => ({ chave: h, vendas: h % 5, valor: (h % 5) * 97, gasto: null }))
-    : [...Array(7)].map((_, i) => ({ chave: soma(c.ate, -i), vendas: 25 + i, valor: (25 + i) * 174, liquido: (25 + i) * 160, gasto: 1300 + i * 40, lucro: (25 + i) * 160 - 1300 - i * 40, cliques: 1400, impressoes: 80000 }));
+    : [...Array(7)].map((_, i) => ({ chave: soma(c.ate, -i), vendas: 25 + i, valor: (25 + i) * 174, liquido: (25 + i) * 160, gasto: 1300 + i * 40, imposto_meta_valor: (1300 + i * 40) * (c.imposto_meta || 0) / 100, lucro: (25 + i) * 160 - 1300 - i * 40 - (1300 + i * 40) * (c.imposto_meta || 0) / 100, cliques: 1400, impressoes: 80000 }));
 }
 iniciar();
 </script>
