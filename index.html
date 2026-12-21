@@ -14,8 +14,8 @@
 :root{--bg:#F8F8F8;--card:#fff;--txt:#6E6B7B;--forte:#5E5873;--fraco:#a5a3ae;--linha:#E1E2E2;--th:#F3F2F7;--thTxt:#22292F;--campo:#fff;--borda:#D8D6DE;--bordaSel:#EBE9F1;--valor:#2D2D2D;--menuTxt:#625F6E;
  --azul:#005AE3;--azulG:rgba(0,90,227,.7);--azul2:#42BCED;--amar:#EDC242;--rosa:#ED4261;--verde:#28C76F;--verm:#EA5455;--lar:#FF9F43;
  --sombra:0 4px 24px 0 rgba(34,41,47,.10);--menu:#fff}
-[data-tema=escuro]{--bg:#161d31;--card:#283046;--txt:#b4b7bd;--forte:#d0d2d6;--fraco:#676d7d;--linha:#3b4253;--th:#343d55;--thTxt:#d0d2d6;--campo:#283046;--borda:#404656;--bordaSel:#404656;--valor:#d0d2d6;--menuTxt:#d0d2d6;
- --sombra:0 4px 24px 0 rgba(0,0,0,.24);--menu:#283046}
+[data-tema=escuro]{--bg:#161d31;--card:#283046;--txt:#b4b7bd;--forte:#d0d2d6;--fraco:#676d7d;--linha:#3b4253;--th:#343d55;--thTxt:#d0d2d6;--campo:#283046;--borda:#404656;--bordaSel:#404656;--valor:#d0d2d6;--menuTxt:#6E6B7B;
+ --sombra:0 4px 24px 0 rgba(34,41,47,.24);--menu:#283046}
 [data-tema=natal]{--bg:#FBF5F2;--card:#fff;--th:#F6EDEA;--azul:#C8102E;--azulG:rgba(200,16,46,.7);--azul2:#1E7B3C;--amar:#E8B33D;--menu:#fff;--forte:#3E3A4A}
 *{box-sizing:border-box;margin:0}
 html,body{overflow-x:hidden}
@@ -542,7 +542,7 @@ function salvarAjustes() {
   $("salvo").textContent = "Salvo neste aparelho"; setTimeout(() => ($("salvo").textContent = ""), 2500);
 }
 function tema(t) { document.documentElement.dataset.tema = t; localStorage.r_tema = t; document.querySelectorAll(".temas button").forEach((b) => b.classList.toggle("on", b.dataset.tema === t)); }
-function trocarTema() { const l = ["claro", "escuro", "natal"]; tema(l[(l.indexOf(localStorage.r_tema || "claro") + 1) % 3]); }
+function trocarTema() { const l = ["claro", "escuro", "natal"]; tema(l[(l.indexOf(localStorage.r_tema || "escuro") + 1) % 3]); }
 document.querySelectorAll(".temas button").forEach((b) => (b.onclick = () => tema(b.dataset.tema)));
 // ===== olho, popovers, gaveta, modais =====
 const OLHO = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>', OLHO_X = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/>';
@@ -592,7 +592,7 @@ document.querySelectorAll(".k[data-i] h6").forEach((h) => { const i = document.c
 document.addEventListener("click", () => ($("dica").style.display = "none"));
 setInterval(() => { if (!document.hidden && !$("app").hidden && tela !== "taxas") carregar(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("app").hidden && tela !== "taxas") carregar(); });
-tema(localStorage.r_tema || "claro"); pintaOlho(); maisFiltros(localStorage.r_mais === "1");
+tema(localStorage.r_tema || "escuro"); pintaOlho(); maisFiltros(localStorage.r_mais === "1");
 $("periodo").value = localStorage.r_periodo && localStorage.r_periodo !== "livre" ? localStorage.r_periodo : "hoje";
 $("aImposto").value = ajuste("imposto", 0); $("aImpMeta").value = ajuste("impmeta", 0); $("aDesp").value = ajuste("desp", 0); $("aMeta").value = ajuste("meta", 0);
 
