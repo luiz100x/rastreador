@@ -444,6 +444,7 @@ async function resumo() {
   const semUtm = (a.por_anuncio || []).find((x) => x.nome === "(sem UTM)" && x.vendas > 0);
   if (semUtm) av.push(`${semUtm.vendas} venda(s) sem UTM: confira o script r.js na página e a UTM do anúncio.`);
   if (a.sem_cotacao) av.push(`${a.sem_cotacao} valor(es) em outra moeda sem cotação ficaram fora da conta.`);
+  if ((a.fusos || []).length) av.push(`Conta em outro fuso: ${a.fusos.map((x) => `${x.conta} (${x.fuso})`).join(", ")}. O dia e a hora do gasto dela seguem o fuso da conta.`);
   if (a.gasto_sem_filtro) av.push("Com filtro de produto ou plataforma o gasto é o total: ROAS e lucro só de referência.");
   aviso(av);
   if (ultimoN != null && a.vendas > ultimoN && navigator.vibrate) navigator.vibrate([120, 60, 120]);
@@ -623,7 +624,7 @@ function demo(fn, c) {
     const imp = bruto * c.imposto / 100, im = gasto * c.imposto_meta / 100, lucro = liquido - gasto - imp - im - c.despesas;
     return { bruto, liquido, vendas, gasto, imposto: imp, imposto_meta: im, imposto_total: imp + im, despesas: c.despesas, lucro, ticket: bruto / vendas, cpa: gasto / vendas, roas: bruto / gasto, roi: liquido / (gasto + c.despesas), margem: lucro / liquido * 100,
       pendentes: { n: 7, valor: 1218.5 * s, antigos: 0, custo_por_pendente: gasto / 7 }, conversao_checkout: 71.3,
-      por_lugar: [{ nome: "principal", vendas: Math.round(vendas * .7), valor: bruto * .7, pendentes: 5 }, { nome: "orderbump", vendas: Math.round(vendas * .18), valor: bruto * .12, pendentes: 2 }, { nome: "upsell", vendas: Math.round(vendas * .08), valor: bruto * .14, pendentes: 0 }, { nome: "voltar", vendas: Math.round(vendas * .04), valor: bruto * .04, pendentes: 0 }], reembolsos: { n: 1, valor: 97 }, aprovacao_pix: 78.4, aprovacao_cartao: 91.2, sem_cotacao: 0, gasto_sem_filtro: false,
+      por_lugar: [{ nome: "principal", vendas: Math.round(vendas * .7), valor: bruto * .7, pendentes: 5 }, { nome: "orderbump", vendas: Math.round(vendas * .18), valor: bruto * .12, pendentes: 2 }, { nome: "upsell", vendas: Math.round(vendas * .08), valor: bruto * .14, pendentes: 0 }, { nome: "voltar", vendas: Math.round(vendas * .04), valor: bruto * .04, pendentes: 0 }], reembolsos: { n: 1, valor: 97 }, aprovacao_pix: 78.4, aprovacao_cartao: 91.2, sem_cotacao: 0, fusos: [{ conta: "act_2", fuso: "America/Noronha" }], gasto_sem_filtro: false,
       por_metodo: [{ nome: "pix", vendas: Math.round(vendas * .62) }, { nome: "cartao", vendas: Math.round(vendas * .33) }, { nome: "boleto", vendas: Math.round(vendas * .05) }],
       meta: { cliques: Math.round(gasto / .9), impressoes: Math.round(gasto * 62) }, por_dia, por_hora: [...Array(24)].map((_, h) => ({ h, valor: (h < 6 ? 60 : 180 + (h * 53) % 260) * s })),
       por_produto: [{ nome: "Aula IA", vendas: Math.round(vendas * .6), valor: bruto * .6 }, { nome: "Order bump", vendas: Math.round(vendas * .4), valor: bruto * .4 }],
