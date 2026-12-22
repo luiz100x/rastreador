@@ -39,6 +39,9 @@
   if (novaOrigem && !u.searchParams.get("sck")) delete salvo.sck;
   if (!salvo.src && (salvo.utm_campaign || salvo.utm_content)) salvo.src = corta(salvo.utm_content || salvo.utm_campaign, 120); // anúncio nome|id: liga a venda ao gasto
   if (!salvo.sck && salvo.src) salvo.sck = salvo.src;
+  // r7: visita de teste (?teste=1), lida ANTES de marcar os links (senão o "teste|" não entra no src)
+  if (u.searchParams.get("teste") === "1") { salvo.teste = 1; salvo.sid = salvo.sid || Math.random().toString(36).slice(2, 10); }
+  else if (novaOrigem) { delete salvo.teste; delete salvo.sid; }
   try { localStorage.setItem(GUARDA, JSON.stringify(salvo)); } catch (e) {}
 
   // devolve o endereço com as UTMs (serve para link, formulário e botão que muda de página por código)
@@ -91,9 +94,7 @@
   document.addEventListener("submit", function (e) { if (e.target && e.target.action) marcarForm(e.target); }, true);
   // r7: visita de teste (?teste=1): avisa o painel na visita e no clique do checkout. Fora do teste, não manda nada
   var MEDIR = window.R100X_MEDIR || (eu && eu.getAttribute("data-medir")) || "https://ijgiuailawfjhundgosr.supabase.co/functions/v1/medir";
-  if (u.searchParams.get("teste") === "1") { salvo.teste = 1; salvo.sid = salvo.sid || Math.random().toString(36).slice(2, 10); }
-  else if (novaOrigem) { delete salvo.teste; delete salvo.sid; }
-  try { localStorage.setItem(GUARDA, JSON.stringify(salvo)); } catch (e) {}
+  // (r7) o "teste" é lido antes de marcar os links: ver o começo do arquivo
   var ultimoAviso = "";
   function avisoTeste(tipo, destino) {
     if (!salvo.teste) return;
