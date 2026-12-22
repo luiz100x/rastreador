@@ -201,6 +201,7 @@ tr.clica{cursor:pointer}tr.clica:hover td{background:rgba(0,90,227,.05)}
       <button data-tema="escuro"><i style="background:linear-gradient(90deg,#283046 30%,#161d31 30%)"></i>Escuro</button>
       <button data-tema="natal"><i style="background:linear-gradient(90deg,#C8102E 30%,#1E7B3C 30%)"></i>Natal</button></div></div>
   </div>
+  <div id="saude"></div>
   <div id="avisos"></div>
 
   <div class="card" id="cardFiltros">
@@ -340,7 +341,7 @@ tr.clica{cursor:pointer}tr.clica:hover td{background:rgba(0,90,227,.05)}
     <div class="card"><div class="cab"><h2>Imposto e despesas</h2></div>
       <div class="campo"><label>Imposto sobre vendas (%)</label><input type="number" step="0.01" id="aImposto"><p>Ex.: Simples Nacional 6%. Calculado sobre o faturamento bruto.</p></div>
       <div class="campo"><label>Imposto sobre gastos em anúncios do Meta (%)</label><input type="number" step="0.01" id="aImpMeta"><p>O imposto que o Meta cobra por cima do gasto (no Brasil, cerca de 12,15%).</p></div>
-      <div class="campo"><label>Imposto/IOF sobre gasto em dólar (%)</label><input type="number" step="0.01" id="aImpUsd"><p>Vale só para as contas do Meta em dólar (USD), no lugar do campo acima (vazio = usa o campo acima). Ex.: IOF do cartão internacional.</p></div>
+      <div class="campo"><label>Imposto/IOF sobre gasto em dólar (%)</label><input type="number" step="0.01" id="aImpUsd"><p>Vale só para as contas do Meta em dólar (USD), no lugar do campo acima. Ex.: IOF do cartão internacional. Se não paga, escreva 0.</p></div>
       <div class="campo"><label>Despesas fixas por dia (R$)</label><input type="number" step="0.01" id="aDesp"><p>Ferramentas, equipe, etc. Entra no lucro de cada dia do período.</p></div>
       <div class="campo"><label>Meta de lucro por dia (R$)</label><input type="number" step="0.01" id="aMeta"><p>Mostra no cartão Lucro quanto falta para bater a meta.</p></div>
       <button class="btn" onclick="salvarAjustes()">Salvar</button> <small id="salvo" style="color:var(--verde)"></small>
@@ -425,7 +426,7 @@ async function rpc(fn, corpo) {
   return JSON.parse(t);
 }
 const filtros = () => ({ plataforma_f: $("plataforma").value || null, produto_f: $("produto").value || null, conta_f: $("conta").value || null, imposto: ajuste("imposto", 0), imposto_meta: ajuste("impmeta", 0), imposto_meta_usd: impUsd() });
-const impUsd = () => localStorage.r_impusd == null || localStorage.r_impusd === "" ? null : ajuste("impusd", 0);
+const impUsd = () => ajuste("impusd", 0); // vazio = 0 (o painel avisa)
 const filtrosResumo = (d) => ({ de: d[0], ate: d[1], imposto: ajuste("imposto", 0), imposto_meta: ajuste("impmeta", 0), imposto_meta_usd: impUsd(),
   despesas: ajuste("desp", 0) * nDias(d), plataforma_f: $("plataforma").value || null, produto_f: $("produto").value || null, conta_f: $("conta").value || null });
 
@@ -494,6 +495,7 @@ async function resumo() {
   const av = [];
   const semUtm = (a.por_anuncio || []).find((x) => x.nome === "(sem UTM)" && x.vendas > 0);
   if (semUtm) av.push(`${semUtm.vendas} venda(s) sem UTM: confira o script r.js na página e a UTM do anúncio.`);
+  if (a.liquido_estimado) av.push(`${a.liquido_estimado} venda(s) sem a comissão informada: o líquido delas está pelo valor cheio, então o lucro real é menor.`);
   if (a.sem_cotacao) av.push(`${a.sem_cotacao} valor(es) em outra moeda sem cotação ficaram fora da conta.`);
   if ((a.fusos || []).length) av.push(`Conta em outro fuso: ${a.fusos.map((x) => `${x.conta} (${x.fuso})`).join(", ")}. O dia e a hora do gasto dela seguem o fuso da conta.`);
   if (a.gasto_sem_filtro) av.push("Com filtro de produto ou plataforma o gasto é o total: ROAS e lucro só de referência.");
@@ -502,6 +504,25 @@ async function resumo() {
   ultimoN = a.vendas;
 }
 function opcoes(sel, l) { const v = sel.value; sel.innerHTML = sel.options[0].outerHTML + (l || []).map((x) => `<option>${esc(x)}</option>`).join(""); sel.value = v; }
+// r9: saúde da busca de gasto (vermelho = o lucro na tela pode estar maior que o real) e taxas iguais em todos os aparelhos
+const CAMPOS_AJ = ["imposto", "impmeta", "impusd", "desp", "meta"];
+let GASTO_LIDO = "";
+function pintaAjustes() { $("aImposto").value = ajuste("imposto", 0); $("aImpMeta").value = ajuste("impmeta", 0); $("aImpUsd").value = localStorage.r_impusd ?? ""; $("aDesp").value = ajuste("desp", 0); $("aMeta").value = ajuste("meta", 0); }
+const guardaAjustes = () => rpc("r_ajustes_salvar", { dados: Object.fromEntries(CAMPOS_AJ.map((k) => [k, localStorage["r_" + k] == null || localStorage["r_" + k] === "" ? null : ajuste(k, 0)])) });
+async function saude() {
+  let s; try { s = await rpc("r_leitura", {}); } catch (e) { if (/c[oó]digo errado/i.test(e.message)) throw e; GASTO_LIDO = ""; $("saude").innerHTML = `<div class="alerta verm"><h4>Gasto sem conferência</h4><div>Não deu para conferir se o gasto está em dia. Atualize a tela em um minuto.</div></div>`; return; }
+  if (DEMO) return;
+  if (s.ajustes) CAMPOS_AJ.forEach((k) => (localStorage["r_" + k] = s.ajustes[k] ?? ""));
+  else if (CAMPOS_AJ.some((k) => ajuste(k, 0))) await guardaAjustes();
+  const hm = (v) => v ? new Date(v).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: fuso }) : "nunca";
+  const verm = [], leve = [], atras = s.contas.filter((c) => c.estado === "atrasada"), sem = s.contas.filter((c) => c.estado === "sem_acesso");
+  if (s.parada) verm.push(`A busca do gasto parou. Última leitura: ${hm(s.ultima)}. O gasto real é maior que o da tela.`);
+  else atras.forEach((c) => verm.push(`O gasto da conta ${c.conta.replace("act_", "")} parou em ${hm(c.lida_em)}. O gasto real pode ser maior.`));
+  if (s.tem_usd && (localStorage.r_impusd ?? "") === "") leve.push("A taxa do cartão no gasto em dólar ainda não foi conferida: o lucro está sem ela. Se não paga nada, escreva 0 em Taxas.");
+  GASTO_LIDO = (s.ultima ? ` · gasto lido ${hm(s.ultima)}` : "") + (sem.length ? ` · ${sem.length} conta(s) sem acesso` : "");
+  const cx = (l, c, tit) => l.length ? `<div class="alerta ${c}"><h4>${tit}</h4><div>${l.map(esc).join("<br>")}</div></div>` : "";
+  $("saude").innerHTML = cx(verm, "verm", "Gasto desatualizado") + cx(leve, "", "Atenção");
+}
 function aviso(l, tipo = "", titulo = "Atenção") { $("avisos").innerHTML = l.length ? `<div class="alerta ${tipo}"><h4>${esc(titulo)}<button onclick="this.closest('.alerta').remove()">×</button></h4><div>${l.map(esc).join("<br>")}</div></div>` : ""; }
 
 // ===== tabela que vira cartões no celular =====
@@ -532,8 +553,8 @@ function totais(l, rot) {
   // r4: o imposto da Meta vem calculado por linha (conta em USD tem o seu); sem ele, cai na taxa única
   const impMeta = l.some((x) => x.imposto_meta_valor != null) ? s("imposto_meta_valor") : (t.gasto || 0) * ajuste("impmeta", 0) / 100;
   t.imposto_meta_valor = t.gasto == null ? null : impMeta;
-  t.lucro = t.gasto == null ? null : t.liquido - t.gasto - t.valor * ajuste("imposto", 0) / 100 - impMeta; t.roas = t.gasto ? t.valor / t.gasto : null; t.cpa = t.gasto && t.vendas ? t.gasto / t.vendas : null;
-  t.roi = t.gasto ? t.liquido / t.gasto : null; t.margem = t.liquido && t.lucro != null ? t.lucro / t.liquido * 100 : null;
+  const desp = s("despesa"); t.lucro = t.gasto == null ? null : t.liquido - t.gasto - t.valor * ajuste("imposto", 0) / 100 - impMeta - desp; t.roas = t.gasto ? t.valor / t.gasto : null; t.cpa = t.gasto && t.vendas ? t.gasto / t.vendas : null;
+  t.roi = t.gasto + desp > 0 ? t.liquido / (t.gasto + desp) : null; t.margem = t.liquido && t.lucro != null ? t.lucro / t.liquido * 100 : null;
   t.cpc = t.cliques ? t.gasto / t.cliques : null; t.ctr = t.impressoes ? t.cliques / t.impressoes * 100 : null; t.cpm = t.impressoes ? t.gasto / t.impressoes * 1000 : null;
   return t;
 }
@@ -574,7 +595,7 @@ async function pedidos() {
     { k: "src", n: "src", f: nome }, { k: "utm_campaign", n: "utm_campaign", f: nome }, { k: "utm_content", n: "utm_content", f: nome }], r);
 }
 async function relatorios() {
-  const d = datas(), por = $("por").value, r = await rpc("r_relatorio", { de: d[0], ate: d[1], por, ...filtros() });
+  const d = datas(), por = $("por").value, r = await rpc("r_relatorio", { de: d[0], ate: d[1], por, despesa_dia: ajuste("desp", 0), ...filtros() });
   r.forEach((l) => { l.roas = l.gasto ? l.valor / l.gasto : null; l.cpa = l.gasto && l.vendas ? l.gasto / l.vendas : null; });
   const dia = (v) => por === "hora" ? `${String(v).padStart(2, "0")}h` : `${String(v).slice(8, 10)}/${String(v).slice(5, 7)} · ${new Date(v + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "short" })}`;
   tabela("tRel", "cRel", [{ k: "chave", n: por === "hora" ? "Hora" : "Data", f: dia }, { k: "vendas", n: "Vendas", f: N }, { k: "cpa", n: "CPA", f: R }, { k: "gasto", n: "Gastos", f: (v) => v == null ? "–" : R(v) },
@@ -642,15 +663,16 @@ function irPara(t) {
 let pedido = 0;
 async function carregar() {
   const meu = ++pedido; $("vivo").style.background = "var(--lar)";
-  try { await FUNCOES[tela](); if (meu !== pedido) return; $("vivo").style.background = "var(--verde)";
-    $("hora").textContent = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); $("atual").textContent = "Atualizado agora mesmo" + (DEMO ? " · DEMONSTRAÇÃO" : "");
+  try { await saude(); if (tela === "taxas") pintaAjustes(); await FUNCOES[tela](); if (meu !== pedido) return; $("vivo").style.background = "var(--verde)";
+    $("hora").textContent = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); $("atual").textContent = "Atualizado agora mesmo" + (DEMO ? " · DEMONSTRAÇÃO" : GASTO_LIDO);
   } catch (e) { if (meu !== pedido) return; $("vivo").style.background = "var(--verm)"; aviso(["Erro ao carregar: " + e.message], "verm", "Erro ao carregar"); }
 }
 $("periodo").onchange = () => { const l = $("periodo").value === "livre"; $("boxDe").hidden = $("boxAte").hidden = !l; if (l && !$("de").value) { $("de").value = $("ate").value = hoje(); } localStorage.r_periodo = $("periodo").value; carregar(); };
 ["de", "ate", "conta", "plataforma", "produto", "agrupar", "status", "lugar", "por", "fonte", "tipo"].forEach((id) => ($(id).onchange = () => { if (["conta", "plataforma", "produto"].includes(id)) trilha.length = 0, nivel = nivelBase; carregar(); }));
 function salvarAjustes() {
   [["aImposto", "imposto"], ["aImpMeta", "impmeta"], ["aImpUsd", "impusd"], ["aDesp", "desp"], ["aMeta", "meta"]].forEach(([i, k]) => (localStorage["r_" + k] = $(i).value || (k === "impusd" ? "" : "0")));
-  $("salvo").textContent = "Salvo neste aparelho"; setTimeout(() => ($("salvo").textContent = ""), 2500);
+  const fim = (x) => { $("salvo").textContent = x; setTimeout(() => ($("salvo").textContent = ""), 3500); };
+  guardaAjustes().then(() => { fim("Salvo em todos os aparelhos"); return saude(); }).catch((e) => fim("Não salvou: " + e.message));
 }
 function tema(t) { document.documentElement.dataset.tema = t; localStorage.r_tema = t; document.querySelectorAll(".temas button").forEach((b) => b.classList.toggle("on", b.dataset.tema === t)); }
 function trocarTema() { const l = ["claro", "escuro", "natal"]; tema(l[(l.indexOf(localStorage.r_tema || "escuro") + 1) % 3]); }
@@ -686,7 +708,7 @@ function exportarCSV() { document.querySelectorAll(".pop.on").forEach((p) => p.c
   const csv = [cols.map((c) => q(c.n)).join(";"), ...linhas.map((l) => cols.map((c) => q(typeof l[c.k] === "number" ? String(+l[c.k].toFixed(2)).replace(".", ",") : l[c.k])).join(";"))].join("\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv" })); a.download = `campanhas-${nivel}-${datas().join("_")}.csv`; a.click(); URL.revokeObjectURL(a.href); }
 let COMP = [];
-async function comparativo() { const d = datas(); COMP = await rpc("r_relatorio", { de: d[0], ate: d[1], por: "dia", ...filtros() });
+async function comparativo() { const d = datas(); COMP = await rpc("r_relatorio", { de: d[0], ate: d[1], por: "dia", despesa_dia: ajuste("desp", 0), ...filtros() });
   COMP.forEach((l) => { l.roas = l.gasto ? l.valor / l.gasto : null; l.cpa = l.gasto && l.vendas ? l.gasto / l.vendas : null; }); COMP.sort((a, b) => String(a.chave).localeCompare(String(b.chave))); desenhaComp(); $("mComp").classList.add("on"); }
 function desenhaComp() { const k = $("compMet").value, f = k === "vendas" ? N : k === "roas" ? X : R, v = COMP.map((l) => +l[k] || 0), max = Math.max(1, ...v.map(Math.abs));
   $("compBarras").innerHTML = COMP.length ? COMP.map((l, i) => `<div style="height:${Math.abs(v[i]) / max * 100}%;${v[i] < 0 ? "background:var(--verm)" : ""}" title="${String(l.chave).slice(8, 10)}/${String(l.chave).slice(5, 7)} · ${f(l[k])}"></div>`).join("") : "";
@@ -705,10 +727,11 @@ setInterval(() => { if (!document.hidden && !$("app").hidden && !["taxas", "link
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("app").hidden && !["taxas", "links"].includes(tela)) carregar(); });
 tema(localStorage.r_tema || "escuro"); pintaOlho(); maisFiltros(localStorage.r_mais === "1");
 $("periodo").value = localStorage.r_periodo && localStorage.r_periodo !== "livre" ? localStorage.r_periodo : "hoje";
-$("aImposto").value = ajuste("imposto", 0); $("aImpMeta").value = ajuste("impmeta", 0); $("aImpUsd").value = localStorage.r_impusd ?? ""; $("aDesp").value = ajuste("desp", 0); $("aMeta").value = ajuste("meta", 0);
+pintaAjustes();
 
 // ===== demonstração (?demo=1): números falsos só para ver o visual =====
 function demo(fn, c) {
+  if (fn === "r_leitura" || fn === "r_ajustes_salvar") return {};
   const s = (+String(c.de || "").split("-").join("") % 97) / 97 + .5;
   const linha = (nome, g, v, id) => ({ id, nome, gasto: g * s, vendas: Math.round(v / 97 * s), valor: v * s, liquido: v * .91 * s, lucro: (v * .91 - g) * s - g * s * (c.imposto_meta || 0) / 100, imposto_meta_valor: g * s * (c.imposto_meta || 0) / 100, cliques: Math.round(g * 1.1), impressoes: Math.round(g * 60), roas: v / g, cpa: g / (v / 97), roi: v * .91 / g, margem: (v * .91 - g) / (v * .91) * 100, cpc: .9, ctr: 1.8, cpm: 16 });
   if (fn === "r_painel") {
