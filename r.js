@@ -105,6 +105,25 @@
   }
   avisoTeste("visita");
   document.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest("a[href]"); if (a && CHECKOUT.test(a.href) && !proprio(new URL(a.href, location.href).host)) avisoTeste("checkout", a.href); }, true);
+  // r10: funil da página, só contagem (sem nome, sem IP, sem identificador): visita, viu a oferta e o 1º botão de checkout.
+  // Cada etapa conta uma vez por aba e página. Teste (?teste=1) e robô não contam. Oferta = [data-r100x-oferta] ou o botão com data-lugar de preço
+  var ROBO = navigator.webdriver || /bot|crawl|spider|facebookexternalhit|headless|lighthouse/i.test(navigator.userAgent);
+  function passo(etapa, lugar) {
+    if (salvo.teste || ROBO || !/^https?:$/.test(location.protocol) || /^(localhost|127\.)/.test(location.hostname)) return;
+    var k = "r100x_" + etapa + location.pathname;
+    try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch (e) { if (passo[k]) return; } passo[k] = 1;
+    var fuso = ""; try { fuso = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+    var c = JSON.stringify({ etapa: etapa, pagina: location.origin + location.pathname, lugar: lugar || "", fuso: fuso, utm_campaign: salvo.utm_campaign, utm_content: salvo.utm_content });
+    try { if (!(navigator.sendBeacon && navigator.sendBeacon(MEDIR + "/f", c))) fetch(MEDIR + "/f", { method: "POST", body: c, keepalive: true }); } catch (e) {}
+  }
+  function olhaOferta() {
+    var alvo = document.querySelector("[data-r100x-oferta]") || document.querySelector('[data-lugar*="preco"],[data-lugar*="precio"]');
+    if (!alvo || !window.IntersectionObserver) return;
+    var o = new IntersectionObserver(function (l) { if (l.some(function (x) { return x.isIntersecting; })) { passo("oferta"); o.disconnect(); } }, { threshold: 0.5 }); o.observe(alvo);
+  }
+  passo("visita");
+  if (document.readyState !== "loading") olhaOferta(); else document.addEventListener("DOMContentLoaded", olhaOferta);
+  document.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest("a[href]"); try { if (a && CHECKOUT.test(a.href) && !proprio(new URL(a.href, location.href).host)) passo("checkout", a.getAttribute("data-lugar") || LUGAR_PAGINA); } catch (x) {} }, true);
   // botão que vai para o checkout por código: location.href = r100x.link("https://pay.cakto.com.br/...", "popup")
-  window.r100x = { dados: salvo, link: function (h, l) { var d = link(h, l); avisoTeste("checkout", d); return d; } };
+  window.r100x = { dados: salvo, link: function (h, l) { var d = link(h, l); avisoTeste("checkout", d); try { if (CHECKOUT.test(d) && !proprio(new URL(d, location.href).host)) passo("checkout", l || LUGAR_PAGINA); } catch (e) {} return d; } };
 })();

@@ -283,6 +283,16 @@ tr.clica{cursor:pointer}tr.clica:hover td{background:rgba(0,90,227,.05)}
     </div>
   </section>
 
+  <section class="tela" id="t-funil"><div class="card" style="margin-bottom:20px">
+    <div class="cab"><h2>Onde as pessoas param</h2><div style="width:160px"><select id="funilPor"><option value="pais">Por país</option><option value="campanha">Por campanha</option></select></div></div>
+    <p id="gargalo" style="margin-bottom:16px"></p>
+    <div class="tab vira"><table id="tFun"></table></div><div class="cards-cel" id="cFun"></div>
+    <p style="margin-top:36px;color:var(--fraco)">Cliques, página e checkout vêm do Meta. "Viu a oferta" vem da nossa página, por isso pode não bater com as outras colunas. Venda por país usa a moeda do pedido.</p>
+  </div><div class="card">
+    <div class="cab"><h2>Primeiro botão de compra clicado</h2></div>
+    <div class="tab vira"><table id="tBot"></table></div><div class="cards-cel" id="cBot"></div><p id="botDesde" style="margin-top:36px;color:var(--fraco)"></p>
+  </div></section>
+
   <section class="tela" id="t-utms"><div class="card">
     <div class="cab"><h2>Relatório de UTMs</h2><div style="width:230px"><select id="agrupar"><option value="utm_content">utm_content (anúncio)</option><option value="utm_campaign">utm_campaign</option><option value="utm_medium">utm_medium (conjunto)</option><option value="utm_source">utm_source</option><option value="src">src (botão)</option><option value="lugar">lugar do funil</option></select></div></div>
     <div class="tab vira"><table id="tUtm"></table></div><div class="cards-cel" id="cUtm"></div>
@@ -380,6 +390,7 @@ const fuso = "America/Sao_Paulo";
 const TELAS = [
   ["resumo", "Resumo", '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>'],
   ["campanhas", "Meta", '<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>'],
+  ["funil", "Funil", '<path d="M3 4h18l-7 9v6l-4 2v-8z"/>'],
   ["utms", "UTMs", '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/>'],
   ["pedidos", "Pedidos", '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>'],
   ["relatorios", "Relatórios", '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>'],
@@ -584,6 +595,20 @@ async function campanhas() {
 document.querySelectorAll("#niveis button").forEach((b) => (b.onclick = () => { nivel = nivelBase = b.dataset.n; trilha = []; carregar(); }));
 
 // ===== UTMs, Pedidos, Relatórios =====
+const PAIS_NOME = { PE: "Peru", MX: "México", CL: "Chile", CO: "Colômbia", AR: "Argentina", EC: "Equador", BO: "Bolívia", PY: "Paraguai", UY: "Uruguai", VE: "Venezuela", GT: "Guatemala", BR: "Brasil", US: "Estados Unidos", ES: "Espanha", "??": "Outro ou não sei" };
+async function funil() {
+  const d = datas(), por = $("funilPor").value, conta_f = $("conta").value || null, a = { de: d[0], ate: d[1], conta_f };
+  const [x, b] = await Promise.all([rpc("r_funil", { ...a, por }), rpc("r_funil", { ...a, por: "botao" })]);
+  const conta = (l) => { l.custo = l.checkouts && l.gasto != null ? l.gasto / l.checkouts : null; l.pOferta = l.visitas ? Math.min(100, l.oferta / l.visitas * 100) : null; l.pCheck = l.paginas ? l.checkouts / l.paginas * 100 : null; l.pVenda = l.checkouts ? l.vendas / l.checkouts * 100 : null; return l; };
+  const l = x.linhas.map(conta), s = (k) => l.reduce((t, i) => t + (+i[k] || 0), 0);
+  const t = conta({ rot: "TOTAL", gasto: s("gasto"), cliques: s("cliques"), paginas: s("paginas"), visitas: s("visitas"), oferta: s("oferta"), checkouts: s("checkouts"), vendas: s("vendas") });
+  $("gargalo").innerHTML = !t.cliques ? "Ainda não há cliques no período." : `De <b>${N(t.cliques)}</b> cliques no anúncio, <b>${N(t.paginas)}</b> carregaram a página, <b>${N(t.checkouts)}</b> abriram o checkout e <b>${N(t.vendas)}</b> compraram.` +
+    (t.checkouts < 30 ? ` <span style="color:var(--lar)">Ainda é pouca gente para concluir: espere uns 30 checkouts.</span>` : "");
+  tabela("tFun", "cFun", [{ k: "nome", n: por === "pais" ? "País" : "Campanha", f: (v) => esc(por === "pais" ? PAIS_NOME[v] || v : v) }, { k: "gasto", n: "Gastos", f: (v) => v == null ? "–" : R(v) }, { k: "cliques", n: "Cliques", f: N }, { k: "paginas", n: "Abriu a página", f: N },
+    { k: "pOferta", n: "Viu a oferta", f: P }, { k: "checkouts", n: "Checkout", f: N }, { k: "pCheck", n: "Página → checkout", f: P }, { k: "custo", n: "Custo por checkout", f: R }, { k: "vendas", n: "Vendas", f: N }, { k: "pVenda", n: "Checkout → venda", f: P }], l, t);
+  tabela("tBot", "cBot", [{ k: "nome", n: "Botão" }, { k: "contados", n: "Pessoas", f: N }, { k: "parte", n: "Parte do total", f: P }], b.linhas);
+  $("botDesde").textContent = b.desde ? `Contado desde ${b.desde.split("-").reverse().join("/")}. Conta uma vez por visita.` : "A contagem por botão começa com as próximas visitas.";
+}
 async function utms() {
   const d = datas(), x = await rpc("r_utms", { de: d[0], ate: d[1], campo: $("agrupar").value, ...filtros() }), r = x.linhas.filter((l) => fonteOk(l.nome));
   r.forEach((l) => { l.roas = l.gasto ? l.valor / l.gasto : null; l.cpa = l.gasto && l.vendas ? l.gasto / l.vendas : null; });
@@ -650,8 +675,8 @@ function copiar(id, b) { const t = $(id).textContent; (navigator.clipboard ? nav
   .finally(() => { const o = b.textContent; b.textContent = "Copiado"; setTimeout(() => (b.textContent = o), 1500); }); }
 
 // ===== navegação, ajustes, entrar =====
-const FUNCOES = { resumo, campanhas, utms, pedidos, relatorios, organico, whatsapp, teste, links: async () => links(), taxas: async () => {} };
-const TIT = { resumo: "Resumo", campanhas: "Meta · Campanhas", utms: "UTMs", pedidos: "Pedidos", relatorios: "Relatórios", organico: "Orgânico", whatsapp: "WhatsApp", links: "Links e parâmetros", teste: "Teste", taxas: "Taxas" };
+const FUNCOES = { resumo, campanhas, funil, utms, pedidos, relatorios, organico, whatsapp, teste, links: async () => links(), taxas: async () => {} };
+const TIT = { resumo: "Resumo", campanhas: "Meta · Campanhas", funil: "Funil", utms: "UTMs", pedidos: "Pedidos", relatorios: "Relatórios", organico: "Orgânico", whatsapp: "WhatsApp", links: "Links e parâmetros", teste: "Teste", taxas: "Taxas" };
 function irPara(t) {
   tela = t; localStorage.r_tela = t;
   document.querySelectorAll("[data-t]").forEach((a) => a.classList.toggle("on", a.dataset.t === t));
@@ -672,7 +697,7 @@ async function carregar() {
   } catch (e) { if (meu !== pedido) return; $("vivo").style.background = "var(--verm)"; aviso(["Erro ao carregar: " + e.message], "verm", "Erro ao carregar"); }
 }
 $("periodo").onchange = () => { const l = $("periodo").value === "livre"; $("boxDe").hidden = $("boxAte").hidden = !l; if (l && !$("de").value) { $("de").value = $("ate").value = hoje(); } localStorage.r_periodo = $("periodo").value; carregar(); };
-["de", "ate", "conta", "plataforma", "produto", "agrupar", "status", "lugar", "por", "fonte", "tipo"].forEach((id) => ($(id).onchange = () => { if (["conta", "plataforma", "produto"].includes(id)) trilha.length = 0, nivel = nivelBase; carregar(); }));
+["de", "ate", "conta", "plataforma", "produto", "agrupar", "funilPor", "status", "lugar", "por", "fonte", "tipo"].forEach((id) => ($(id).onchange = () => { if (["conta", "plataforma", "produto"].includes(id)) trilha.length = 0, nivel = nivelBase; carregar(); }));
 function salvarAjustes() {
   [["aImposto", "imposto"], ["aImpMeta", "impmeta"], ["aImpUsd", "impusd"], ["aDesp", "desp"], ["aMeta", "meta"]].forEach(([i, k]) => (localStorage["r_" + k] = $(i).value || (k === "impusd" ? "" : "0")));
   const fim = (x) => { $("salvo").textContent = x; setTimeout(() => ($("salvo").textContent = ""), 3500); };
@@ -772,6 +797,7 @@ function demo(fn, c) {
   if (fn === "r_utms" && c.campo === "lugar") return { gasto_total: 1700, linhas: [["principal", 20, 3900, 3550], ["orderbump", 9, 243, 220], ["upsell", 3, 591, 540]].map(([nome, vendas, valor, liquido]) => ({ nome, vendas, valor, liquido, gasto: null, imposto_meta_valor: null, lucro: null })) };
   if (fn === "r_utms") return { gasto_total: 1700, linhas: [{ nome: "ang3-video|1202003", vendas: 20, valor: 3900, liquido: 3550, gasto: 800 }, { nome: "ang1-img|1202004", vendas: 6, valor: 1100, liquido: 1000, gasto: 700 }].map((l) => ({ ...l, imposto_meta_valor: l.gasto * (c.imposto_meta || 0) / 100, lucro: l.liquido - l.gasto - l.gasto * (c.imposto_meta || 0) / 100 })) };
   if (fn === "r_pedidos") { const linhas = [...Array(8)].map((_, i) => ({ quando: new Date(Date.now() - i * 33e5).toISOString(), situacao: i % 4 === 3 ? "pendente" : "aprovada", produto: "Aula IA", valor: 97, liquido: 88.3, moeda: "BRL", metodo: i % 2 ? "cartao" : "pix", plataforma: "hotmart", utm_campaign: "VSL-12|1202001", utm_content: "ang3-video|1202003", lugar: ["principal", "orderbump", "upsell", "voltar"][i % 4], src: ["principal-p1|ang3-video|1202003", "", "upsell1|ang3-video|1202003", "voltar|ang3-video|1202003"][i % 4], gerada: new Date(Date.now() - i * 33e5).toISOString() })).filter((l) => (!c.situacao_f || l.situacao === c.situacao_f) && (!c.lugar_f || l.lugar === c.lugar_f)); return { total: linhas.length, linhas }; }
+  if (fn === "r_funil") return c.por === "botao" ? { desde: "2026-12-23", linhas: [{ nome: "principal-hero", contados: 6, parte: 60 }, { nome: "principal-preco", contados: 4, parte: 40 }] } : { desde: "2026-12-23", linhas: [{ id: "PE", nome: c.por === "pais" ? "PE" : "CF ES | USD | C03 listo hoy | Peru | Compra", gasto: 9.7, cliques: 28, paginas: 22, visitas: 24, oferta: 15, checkouts: 6, vendas: 1 }, { id: "MX", nome: c.por === "pais" ? "MX" : "Campanha B", gasto: 69.8, cliques: 34, paginas: 25, visitas: 27, oferta: 11, checkouts: 4, vendas: 0 }] };
   if (fn === "r_organico") return { linhas: [{ rede: "youtube", meio: "descricao", video: "dQw4w9WgXcQ", cliques: 412, vendas: 9, valor: 873, liquido: 790, conversao: 2.2 }, { rede: "tiktok", meio: "bio", video: "7451234567890", cliques: 230, vendas: 3, valor: 291, liquido: 262, conversao: 1.3 }, { rede: "instagram", meio: "stories", video: null, cliques: 88, vendas: 0, valor: 0, liquido: 0, conversao: 0 }] };
   if (fn === "r_whatsapp") return { linhas: [{ anuncio: "ang3-video|1202003", campanha: "X1-vendas|1202001", cliques: 140, conversas: 96, vendas: 7, valor: 679 }, { anuncio: "ang1-img|1202004", campanha: "X1-vendas|1202001", cliques: 61, conversas: 40, vendas: 1, valor: 97 }] };
   if (fn === "r_testes") { const t = (m) => new Date(Date.now() - m * 6e4).toISOString(); return { visitas: [{ quando: t(3), tipo: "checkout", pagina: "luiz100x.github.io/aula-ia/", destino: "pay.cakto.com.br/abc", utm_campaign: "VSL-12|1202001", utm_content: "ang3-video|1202003", src: "principal-p1|ang3-video|1202003" }, { quando: t(4), tipo: "visita", pagina: "luiz100x.github.io/aula-ia/", utm_campaign: "VSL-12|1202001", utm_content: "ang3-video|1202003", src: "ang3-video|1202003" }], vendas: [{ quando: t(1), plataforma: "cakto", situacao: "aprovada", valor: 97, utm_campaign: "VSL-12|1202001", utm_content: "ang3-video|1202003" }] }; }
