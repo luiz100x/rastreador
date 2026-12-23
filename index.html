@@ -175,8 +175,10 @@ tr.clica{cursor:pointer}tr.clica:hover td{background:rgba(0,90,227,.05)}
 
 <div id="entrar" class="card" hidden>
   <div class="logo" style="justify-content:center"><i>100x</i>Rastreador 100x</div>
-  <input id="cod" type="password" placeholder="Código do painel" autocomplete="current-password" onkeydown="if(event.key==='Enter')entrar()">
-  <button class="btn" style="width:100%" onclick="entrar()">Entrar</button>
+  <input id="cod" name="codigo-rastreador" type="password" placeholder="Código do painel" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="$('erroEntrar').textContent=''" onkeydown="if(event.key==='Enter')entrar()">
+  <label style="display:flex;gap:8px;align-items:center;margin:0 0 12px;cursor:pointer"><input type="checkbox" style="width:auto;margin:0" onchange="$('cod').type=this.checked?'text':'password'">Mostrar código</label>
+  <button class="btn" id="btEntrar" style="width:100%" onclick="entrar()">Entrar</button>
+  <p id="erroEntrar" role="alert" style="color:var(--verm);margin:12px 0 0"></p>
 </div>
 
 <div id="app" hidden>
@@ -345,6 +347,8 @@ tr.clica{cursor:pointer}tr.clica:hover td{background:rgba(0,90,227,.05)}
       <div class="campo"><label>Despesas fixas por dia (R$)</label><input type="number" step="0.01" id="aDesp"><p>Ferramentas, equipe, etc. Entra no lucro de cada dia do período.</p></div>
       <div class="campo"><label>Meta de lucro por dia (R$)</label><input type="number" step="0.01" id="aMeta"><p>Mostra no cartão Lucro quanto falta para bater a meta.</p></div>
       <button class="btn" onclick="salvarAjustes()">Salvar</button> <small id="salvo" style="color:var(--verde)"></small>
+      <h2 style="margin:28px 0 8px;font-size:1.1em">Entrar em outro aparelho</h2><p style="margin:0 0 12px">Copie o código deste painel e cole na tela de entrada do outro navegador ou celular. Não mande para ninguém.</p>
+      <button class="btn" onclick="copiarCodigo()">Copiar código do painel</button> <small id="copiado" style="color:var(--verde)"></small>
     </div>
     <div class="card"><div class="cab"><h2>Aviso de venda no celular</h2></div>
       <p style="margin-bottom:10px">Cada venda aprovada apita no celular pelo app gratuito <b>ntfy</b> (App Store / Play Store). Instale, toque em <b>+</b> e assine o tópico combinado.</p>
@@ -422,7 +426,7 @@ async function rpc(fn, corpo) {
     headers: { apikey: CHAVE_PUBLICA, Authorization: `Bearer ${CHAVE_PUBLICA}`, "Content-Type": "application/json" },
     body: JSON.stringify({ codigo: localStorage.r_cod, ...corpo }) });
   const t = await r.text();
-  if (!r.ok) { if (/codigo errado/.test(t)) { sair(); throw new Error("código errado"); } throw new Error(t.slice(0, 140)); }
+  if (!r.ok) { if (/codigo errado/.test(t)) { sair(); $("erroEntrar").textContent = ERRO_COD; throw new Error("código errado"); } throw new Error(t.slice(0, 140)); }
   return JSON.parse(t);
 }
 const filtros = () => ({ plataforma_f: $("plataforma").value || null, produto_f: $("produto").value || null, conta_f: $("conta").value || null, imposto: ajuste("imposto", 0), imposto_meta: ajuste("impmeta", 0), imposto_meta_usd: impUsd() });
@@ -713,7 +717,21 @@ async function comparativo() { const d = datas(); COMP = await rpc("r_relatorio"
 function desenhaComp() { const k = $("compMet").value, f = k === "vendas" ? N : k === "roas" ? X : R, v = COMP.map((l) => +l[k] || 0), max = Math.max(1, ...v.map(Math.abs));
   $("compBarras").innerHTML = COMP.length ? COMP.map((l, i) => `<div style="height:${Math.abs(v[i]) / max * 100}%;${v[i] < 0 ? "background:var(--verm)" : ""}" title="${String(l.chave).slice(8, 10)}/${String(l.chave).slice(5, 7)} · ${f(l[k])}"></div>`).join("") : "";
   const dm = (s) => `${String(s).slice(8, 10)}/${String(s).slice(5, 7)}`; $("compEixo").innerHTML = COMP.length ? `<span>${dm(COMP[0].chave)}</span><span>${dm(COMP.at(-1).chave)}</span>` : "<span>Nada no período</span>"; }
-function entrar() { localStorage.r_cod = $("cod").value.trim(); iniciar(); }
+const ERRO_COD = "Código errado. Se o navegador preencheu sozinho, apague tudo e cole o código do painel.";
+// só guarda o código depois que o servidor aceita; o erro aparece aqui na tela de entrada
+async function entrar() {
+  const c = $("cod").value.trim(), e = $("erroEntrar"), b = $("btEntrar");
+  if (!c) { e.textContent = "Digite o código do painel."; return; }
+  b.disabled = true; b.textContent = "Entrando..."; e.textContent = "";
+  try {
+    const r = await fetch(`${SB}/rest/v1/rpc/r_leitura`, { method: "POST", headers: { apikey: CHAVE_PUBLICA, Authorization: `Bearer ${CHAVE_PUBLICA}`, "Content-Type": "application/json" }, body: JSON.stringify({ codigo: c }) });
+    const t = r.ok ? "" : await r.text();
+    if (r.ok) { localStorage.r_cod = c; $("cod").value = ""; iniciar(); }
+    else e.textContent = /codigo errado/.test(t) ? ERRO_COD : `O servidor não respondeu direito (${r.status}). Tente de novo em um minuto.`;
+  } catch { e.textContent = "Sem conexão com o servidor. Confira a internet e tente de novo."; }
+  b.disabled = false; b.textContent = "Entrar";
+}
+async function copiarCodigo() { let ok = true; try { await navigator.clipboard.writeText(localStorage.r_cod || ""); } catch { ok = false; } $("copiado").textContent = ok ? "Copiado. Cole na tela de entrada do outro aparelho." : "Não deu para copiar neste navegador."; setTimeout(() => ($("copiado").textContent = ""), 5000); }
 function sair() { delete localStorage.r_cod; $("app").hidden = true; $("entrar").hidden = false; }
 function iniciar() {
   if (!DEMO && !localStorage.r_cod) { $("entrar").hidden = false; return; }
